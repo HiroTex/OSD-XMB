@@ -17,6 +17,55 @@
     <String str="Pas de instellingen voor datum en tijd aan." />
     <String str="Ajuste as configurações de data e hora." />
   </Description>
+  <Option Type="DIALOG" Icon="SET_TIME">
+    <Name>
+      <String str="Date and Time" />
+      <String str="Date et heure" />
+      <String str="Fecha y hora" />
+      <String str="Datum und Uhrzeit" />
+      <String str="Data e ora" />
+      <String str="Datum en tijd" />
+      <String str="Data e Hora" />
+    </Name>
+    <Description>
+      <String str="Set the console date and time manually." />
+      <String str="Définissez manuellement la date et l'heure de la console." />
+      <String str="Ajusta la fecha y la hora de la consola manualmente." />
+      <String str="Stellen Sie das Datum und die Uhrzeit der Konsole manuell ein." />
+      <String str="Imposta manualmente la data e l'ora della console." />
+      <String str="Stel de datum en tijd van de console handmatig in." />
+      <String str="Defina manualmente a data e a hora do console." />
+    </Description>
+    <Dialog Type="TIME_SET" BG="false" Icon="SET_TIME" ConfirmBtn="true" BackBtn="true">
+      <Title>
+        <String str="Date and Time" />
+        <String str="Date et heure" />
+        <String str="Fecha y hora" />
+        <String str="Datum und Uhrzeit" />
+        <String str="Data e ora" />
+        <String str="Datum en tijd" />
+        <String str="Data e Hora" />
+      </Title>
+      <Text>
+        <String str="Use the directional buttons to set the date and time." />
+        <String str="Utilisez les boutons directionnels pour régler la date et l'heure." />
+        <String str="Usa los botones direccionales para ajustar la fecha y la hora." />
+        <String str="Verwenden Sie die Richtungstasten, um Datum und Uhrzeit einzustellen." />
+        <String str="Usa i pulsanti direzionali per impostare data e ora." />
+        <String str="Gebruik de richtingstoetsen om de datum en tijd in te stellen." />
+        <String str="Use os botões direcionais para ajustar a data e a hora." />
+      </Text>
+      <Confirm>
+        <![CDATA[
+          function() {
+            const data = DashUI.Dialog.Data[DashUI.Dialog.Level];
+            SetDateAndTime(data.DT.year, data.DT.month, data.DT.day, data.DT.hour, data.DT.minute);
+            UIAnimationDialogFade_Start(false);
+          }
+        ]]>
+      </Confirm>
+    </Dialog>
+  </Option>
   <Option Type="CONTEXT" Icon="SET_CFG" Default="{UserConfig.DateFormat}">
     <Name>
       <String str="Date Format" />

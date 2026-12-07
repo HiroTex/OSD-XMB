@@ -180,6 +180,12 @@ function SetPadEvents_Parental() {
     PADEVENTS.UP 		= () => UIAnimationParentalDialogChange_Start(1);
     PADEVENTS.DOWN 		= () => UIAnimationParentalDialogChange_Start(-1);
 }
+function SetPadEvents_TimeSet() {
+    PADEVENTS.LEFT 		= () => UIAnimationDialogMove_Start(-1, 5);
+    PADEVENTS.RIGHT 	= () => UIAnimationDialogMove_Start(1, 5);
+    PADEVENTS.UP 		= () => UIAnimationTimeSetChange_Start(1);
+    PADEVENTS.DOWN 		= () => UIAnimationTimeSetChange_Start(-1);
+}
 function SetPadEvents_Confirmation() {
     PADEVENTS.LEFT 		= () => UIAnimationDialogMove_Start(-1, 2);
     PADEVENTS.RIGHT 	= () => UIAnimationDialogMove_Start(1, 2);
