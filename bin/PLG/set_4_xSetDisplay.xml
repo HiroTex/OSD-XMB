@@ -10,14 +10,20 @@
         <![CDATA[
           function() {
             const sel = DashUI.Dialog.Data[DashUI.Dialog.Level].Selected;
+            VmodeRevertCancel();
             if (sel === 1) {
+              dlog("vmode user chose revert");
               ScrCanvas = TmpCanvas;
               DashUI.SelectedItem.Value.Default = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
               Screen.setMode(ScrCanvas);
               Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
               DashUIConstantsInit();
             }
-            else { CfgMan.PropertySet("main.cfg", "vmode", DashUI.SelectedItem.Value.Default.toString()); }
+            else {
+              DashUI.SelectedItem.Value.Default = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
+              dlog(`vmode user kept mode 0x${ScrCanvas.mode.toString(16)}`);
+              CfgMan.PropertySet("main.cfg", "vmode", DashUI.SelectedItem.Value.Default.toString());
+            }
             UIAnimationDialogFade_Start(false);
           }
         ]]>
@@ -40,44 +46,27 @@
           if (ScrCanvas.mode === vmodes[index]) { return; }
 
           TmpCanvas = Screen.getMode();
-          dlog(`vmode apply: idx=${index} w=${ScrCanvas.width} h=${ScrCanvas.height} il=${ScrCanvas.interlace} f=${ScrCanvas.field} m=${ScrCanvas.mode}`);
+          dlog(`vmode apply: idx=${index} want=0x${vmodes[index].toString(16)} prev=0x${TmpCanvas.mode.toString(16)} w=${TmpCanvas.width} h=${TmpCanvas.height} il=${TmpCanvas.interlace} f=${TmpCanvas.field}`);
           // 16:9 modes use a 640x360 canvas: the framebuffer must divide the display area evenly for GS magnification (720p = x2, 1080i = x3).
           ScrCanvas.height = (index === 1) ? 512 : (index >= 3) ? 360 : 480;
           ScrCanvas.interlace = (index === 2 || index === 3) ? Screen.PROGRESSIVE : Screen.INTERLACED;
           ScrCanvas.field = (index === 2 || index === 3) ? Screen.FRAME : Screen.FIELD;
           ScrCanvas.mode = vmodes[index];
           Screen.setMode(ScrCanvas);
-          dlog(`vmode applied: getMode=${Screen.getMode().mode} w=${ScrCanvas.width} h=${ScrCanvas.height}`);
+          const got = Screen.getMode();
+          dlog(`vmode applied: getMode=0x${got.mode.toString(16)} w=${got.width} h=${got.height} il=${got.interlace} f=${got.field}`);
+          if (got.mode !== vmodes[index]) {
+            dlog("vmode verify failed, reverting");
+            ScrCanvas = TmpCanvas;
+            Screen.setMode(ScrCanvas);
+            Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
+            DashUIConstantsInit();
+            return;
+          }
           Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
           DashUIConstantsInit();
           DashUISetDialog(DashUI.Context.ItemCollection[DashUI.Context.Level].Dialog);
-          const defText = PreprocessText(DashUI.Dialog.Data[DashUI.Dialog.Level].Text);
-          globalThis.vmodeTmr = Timer.new();
-          globalThis.vmodeTickLogged = 0;
-          Timer.reset(vmodeTmr);
-          Timer.resume(vmodeTmr);
-          let ival = os.setInterval(() => {
-            const elapsed = getTimerSec(vmodeTmr);
-            if (vmodeTickLogged === 0) { vmodeTickLogged = 1; dlog(`vmode revert tick first: elapsed=${elapsed}`); }
-            if (elapsed > 200) {
-              dlog(`vmode revert fired at elapsed=${elapsed}`);
-              ScrCanvas = TmpCanvas;
-              DashUI.SelectedItem.Value.Default = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
-              Timer.destroy(vmodeTmr);
-              Screen.setMode(ScrCanvas);
-              Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
-              DashUIConstantsInit();
-              os.clearInterval(ival);
-              UIAnimationDialogFade_Start(false);
-            }
-            else if (DashUI.Dialog.Level < 0) {
-              Timer.destroy(vmodeTmr);
-              os.clearInterval(ival);
-            }
-            else {
-              DashUI.Dialog.Data[DashUI.Dialog.Level].Timer = (25 -  ~~(elapsed / 8)).toString();
-            }
-          }, 0);
+          VmodeRevertStart(TmpCanvas);
         }
       ]]>
     </Confirm>

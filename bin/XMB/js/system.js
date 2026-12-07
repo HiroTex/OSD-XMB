@@ -1184,6 +1184,49 @@ function cubicEaseIn(t) { return Math.pow(1 - t, 3); }
 function createFade() {	return { In: false,	Progress: 0.0f, Running: false }; }
 function alphaCap(a) {	if (a < 0) { a = 0; } if (a > 128) { a = 128; }	return a; }
 function getTimerSec(t) { return ~~(Timer.getTime(t) / 100000) }
+
+const VMODE_REVERT = { active: false, timer: 0, prev: null, lastLog: 0 };
+
+function VmodeRevertStart(prevMode) {
+    VMODE_REVERT.prev = prevMode;
+    VMODE_REVERT.timer = Timer.new();
+    Timer.reset(VMODE_REVERT.timer);
+    VMODE_REVERT.lastLog = 0;
+    VMODE_REVERT.active = true;
+    dlog("vmode watchdog armed, revert in 10s unless confirmed");
+}
+
+function VmodeRevertCancel() {
+    if (!VMODE_REVERT.active) { return; }
+    Timer.destroy(VMODE_REVERT.timer);
+    VMODE_REVERT.active = false;
+    dlog("vmode watchdog cancelled");
+}
+
+function VmodeWatchdog() {
+    if (!VMODE_REVERT.active) { return; }
+    const elapsed = getTimerSec(VMODE_REVERT.timer);
+    if (elapsed > 100) {
+        dlog(`vmode watchdog revert at elapsed=${elapsed}`);
+        ScrCanvas = VMODE_REVERT.prev;
+        Screen.setMode(ScrCanvas);
+        Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
+        DashUI.SelectedItem.Value.Default = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
+        DashUIConstantsInit();
+        VMODE_REVERT.active = false;
+        Timer.destroy(VMODE_REVERT.timer);
+        UIAnimationDialogFade_Start(false);
+        return;
+    }
+    if (elapsed >= VMODE_REVERT.lastLog + 20) {
+        VMODE_REVERT.lastLog = elapsed;
+        dlog(`vmode tick elapsed=${elapsed} mode=0x${ScrCanvas.mode.toString(16)}`);
+    }
+    if (DashUI.Dialog.Level >= 0) {
+        const data = DashUI.Dialog.Data[DashUI.Dialog.Level];
+        if (data && ('Timer' in data)) { data.Timer = (10 - ~~(elapsed / 10)).toString(); }
+    }
+}
 function getLocalText(t) { return ((Array.isArray(t)) ? t[UserConfig.Language] : t); }
 function getFadeProgress(fade) { return fade.Running ? (fade.In ? cubicEaseOut(fade.Progress) : cubicEaseIn(fade.Progress)) : 1; }
 function interpolateColorObj(color1, color2, t) {

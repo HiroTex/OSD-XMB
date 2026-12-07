@@ -166,14 +166,16 @@ function getLocalTime() {
 
     timeOffset (seconds) and timeAnchor (epoch seconds of the requested
     moment) are persisted unconditionally. At the next boot the offset
-    is applied only when the raw clock is behind the anchor moment
-    (minus 10 minutes of slack): an RTC that survived on its own
-    reports the anchor moment or later, so the offset is skipped and
+    is applied only when the raw clock falls outside a window around
+    the anchor moment: behind it by more than 10 minutes, or ahead of
+    it by more than 400 days. An RTC that survived on its own reports
+    the anchor moment or slightly later, so the offset is skipped and
     never applied twice. A dead battery resets the RTC to year 2000
-    (or a frozen old date), which is behind the anchor, so the saved
-    correction is applied again. Consoles with a legacy cfg (offset
-    without anchor) apply the offset only when the raw clock is
-    clearly not current (pre-2020).
+    (or a frozen old date), and a garbage RTC can also run forward by
+    years, both outside the window, so the saved correction is applied
+    again. Consoles with a legacy cfg (offset without anchor) apply
+    the offset only when the raw clock is clearly not current
+    (pre-2020).
 */
 
 function SetDateAndTime(year, month, day, hour, minute) {
@@ -204,8 +206,17 @@ let gTime = {};
 
 (function() {
     const rawNowMs = Date.now() - 43200000;
-    const thresholdMs = (gTimeAnchor > 0) ? (gTimeAnchor * 1000) - 600000 : Date.UTC(2020, 0, 1);
-    const applied = (gTimeOffset !== 0) && (rawNowMs < thresholdMs);
+    // The raw clock is trusted only inside a window around the anchor:
+    // behind it by more than 10 minutes, or ahead of it by more than
+    // 400 days, means the RTC lost or regenerated its time and the
+    // saved correction has to be applied again.
+    let windowLo = Date.UTC(2020, 0, 1);
+    let windowHi = Infinity;
+    if (gTimeAnchor > 0) {
+        windowLo = (gTimeAnchor * 1000) - 600000;
+        windowHi = (gTimeAnchor * 1000) + (400 * 86400000);
+    }
+    const applied = (gTimeOffset !== 0) && ((rawNowMs < windowLo) || (rawNowMs > windowHi));
     dlog(`DATE: raw=${rawNowMs} anchor=${gTimeAnchor} offset=${gTimeOffset} applied=${applied ? 1 : 0}`);
     if (!applied) { gTimeOffset = 0; }
     getLocalTime();
