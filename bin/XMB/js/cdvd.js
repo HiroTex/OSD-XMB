@@ -185,6 +185,7 @@ const DiscTray = (() => {
     function TrayToggle() {
         if (!InitTrayCtl()) { return; }
         const mode = (System.checkDiscTray() === 1) ? 1 : 0;
+        dlog(`TRAYCTL: stat=${System.checkDiscTray()} mode=${mode}`);
         System.nativeCall(trayCtlAddr, [{ type: System.T_INT, value: mode }], System.T_INT);
     }
     function BayLabel() {

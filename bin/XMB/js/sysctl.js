@@ -4,21 +4,21 @@ const SYSCTL = { ID: "", MV: "" };
 
 function SysCtlInit() {
     if (SysCtlErl.handle !== undefined) { return true; }
-    if (!std.exists(sysctlErlPath)) { xlog("SYSCTL: sysctl.erl not found"); return false; }
+    if (!std.exists(sysctlErlPath)) { dlog("SYSCTL: sysctl.erl not found"); return false; }
     const erl = System.loadReloc(sysctlErlPath);
-    if (erl === undefined) { xlog("SYSCTL: loadReloc failed"); return false; }
+    if (erl === undefined) { dlog("SYSCTL: loadReloc failed"); return false; }
     const names = ["sysctl_scmd", "sysctl_console_id", "sysctl_mechacon_ver", "sysctl_poweroff", "sysctl_reboot"];
     for (let i = 0; i < names.length; i++) {
         const sym = System.findRelocObject(names[i]);
         if (sym === undefined) {
             System.unloadReloc(erl);
-            xlog(`SYSCTL: ${names[i]} symbol not found`);
+            dlog(`SYSCTL: ${names[i]} symbol not found`);
             return false;
         }
         SysCtlErl[names[i].replace("sysctl_", "")] = sym;
     }
     SysCtlErl.handle = erl;
-    xlog("SYSCTL: module loaded");
+    dlog("SYSCTL: module loaded");
     return true;
 }
 
@@ -35,7 +35,9 @@ const SysCtl = {
             { type: System.T_INT, value: inLen },
             { type: System.JS_BUFFER, value: outBuff }
         ], System.T_INT);
-        return new Uint8Array(outBuff);
+        const out = new Uint8Array(outBuff);
+        dlog(`SYSCTL: scmd 0x${cmd.toString(16)} len=${inLen} st=0x${out[0].toString(16)}`);
+        return out;
     },
     FanSpeed: function(level) {
         if (level < 0 || level > 3) { return; }
@@ -44,19 +46,21 @@ const SysCtl = {
     ConsoleID: function() {
         if (!SysCtlInit()) { return ""; }
         const buff = new ArrayBuffer(8);
-        System.nativeCall(SysCtlErl.console_id, [{ type: System.JS_BUFFER, value: buff }], System.T_INT);
+        const r = System.nativeCall(SysCtlErl.console_id, [{ type: System.JS_BUFFER, value: buff }], System.T_INT);
         let hex = "";
         const u8 = new Uint8Array(buff);
         for (let i = 0; i < 8; i++) { hex += ("0" + u8[i].toString(16)).slice(-2); }
+        dlog(`SYSCTL: id=${hex} r=${r}`);
         return hex.toUpperCase();
     },
     MechaconVersion: function() {
         if (!SysCtlInit()) { return ""; }
         const buff = new ArrayBuffer(4);
-        System.nativeCall(SysCtlErl.mechacon_ver, [{ type: System.JS_BUFFER, value: buff }], System.T_INT);
+        const r = System.nativeCall(SysCtlErl.mechacon_ver, [{ type: System.JS_BUFFER, value: buff }], System.T_INT);
         let hex = "";
         const u8 = new Uint8Array(buff);
         for (let i = 0; i < 4; i++) { hex += ("0" + u8[i].toString(16)).slice(-2); }
+        dlog(`SYSCTL: mv=${hex} r=${r}`);
         return hex.toUpperCase();
     },
     PowerOff: function() {
@@ -64,9 +68,9 @@ const SysCtl = {
         System.nativeCall(SysCtlErl.poweroff, [], System.T_INT);
     },
     Reboot: function() {
-        if (!SysCtlInit()) { xlog("SYSCTL: reboot unavailable"); return; }
+        if (!SysCtlInit()) { dlog("SYSCTL: reboot unavailable"); return; }
         System.nativeCall(SysCtlErl.reboot, [], System.T_INT);
-        xlog("SYSCTL: reboot returned unexpectedly");
+        dlog("SYSCTL: reboot returned unexpectedly");
     }
 };
 

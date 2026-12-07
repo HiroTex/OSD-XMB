@@ -1231,6 +1231,11 @@ function xlogProcess() {
     const lines = gDbgTxt.splice(0, gDbgTxt.length).join('\n'); // Get all lines and clear the array
     ftxtWrite(`${PATHS.XMB}log.txt`, lines, "a"); // Write to file
 }
+function dlog(s) {
+    const line = `[SYS] ${s}`;
+    console.log(line);
+    ftxtWrite(`${PATHS.XMB}log.txt`, line + '\n', "a");
+}
 
 //////////////////////////////////////////////////////////////////////////
 ///*				   			 Init Work							  *///
@@ -1257,4 +1262,5 @@ Screen.setMode(ScrCanvas);
 let TmpCanvas = Screen.getMode();
 
 ftxtWrite(`${PATHS.XMB}log.txt`, ""); // Init Log File.
+dlog(`boot vmode=${ScrCanvas.mode} w=${ScrCanvas.width} h=${ScrCanvas.height} il=${ScrCanvas.interlace} f=${ScrCanvas.field} -> applied=${TmpCanvas.mode}`);
 console.log("INIT LIB: SYSTEM COMPLETE");
