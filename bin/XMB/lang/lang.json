@@ -317,5 +317,41 @@
       "Destination folder does not have enough space.",
       "Destination folder does not have enough space."
     ]
-  }
+  },
+  "DISCBAY_OPEN": [
+    "Open disk bay",
+    "Ouvrir le lecteur",
+    "Abrir la bandeja",
+    "Laufwerk öffnen",
+    "Apri il vassoio",
+    "Schijflade openen",
+    "Abrir a bandeja"
+  ],
+  "DISCBAY_CLOSE": [
+    "Close disk bay",
+    "Fermer le lecteur",
+    "Cerrar la bandeja",
+    "Laufwerk schließen",
+    "Chiudi il vassoio",
+    "Schijflade sluiten",
+    "Fechar a bandeja"
+  ],
+  "DISCBAY_OPENING": [
+    "Opening disk bay...",
+    "Ouverture du lecteur...",
+    "Abriendo la bandeja...",
+    "Laufwerk wird geöffnet...",
+    "Apertura del vassoio...",
+    "Schijflade wordt geopend...",
+    "Abrindo a bandeja..."
+  ],
+  "DISCBAY_CLOSING": [
+    "Closing disk bay...",
+    "Fermeture du lecteur...",
+    "Cerrando la bandeja...",
+    "Laufwerk wird geschlossen...",
+    "Chiusura del vassoio...",
+    "Schijflade wordt gesloten...",
+    "Fechando a bandeja..."
+  ]
 }

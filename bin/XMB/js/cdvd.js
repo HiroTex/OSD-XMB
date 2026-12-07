@@ -10,6 +10,8 @@ const DiscTray = (() => {
 	let disc = 0;
 	let oldDisc = 0;
 	let item = false;
+	let bayItem = false;
+	let trayCtlAddr = 0;
     let processed = false;
     let frame = 0;
 
@@ -168,15 +170,72 @@ const DiscTray = (() => {
             Tasks.Push(() => { item = Type[disc].Function(); });
         }
 	}
+    function InitTrayCtl() {
+        if (trayCtlAddr !== 0) { return true; }
+        const path = `${PATHS.XMB}modules/trayctl.erl`;
+        if (!std.exists(path)) { xlog("TRAYCTL: trayctl.erl not found"); return false; }
+        const erl = System.loadReloc(path);
+        if (erl === undefined) { xlog("TRAYCTL: loadReloc failed"); return false; }
+        const sym = System.findRelocObject("trayctl_req");
+        if (sym === undefined) { System.unloadReloc(erl); xlog("TRAYCTL: trayctl_req symbol not found"); return false; }
+        trayCtlAddr = sym;
+        xlog("TRAYCTL: module loaded");
+        return true;
+    }
+    function TrayToggle() {
+        if (!InitTrayCtl()) { return; }
+        const mode = (System.checkDiscTray() === 1) ? 1 : 0;
+        System.nativeCall(trayCtlAddr, [{ type: System.T_INT, value: mode }], System.T_INT);
+    }
+    function BayLabel() {
+        return (stat === 1) ? getLocalText(XMBLANG.DISCBAY_CLOSE) : getLocalText(XMBLANG.DISCBAY_OPEN);
+    }
+    function BayText() {
+        return (stat === 1) ? XMBLANG.DISCBAY_CLOSING : XMBLANG.DISCBAY_OPENING;
+    }
+    function AddBayItem() {
+        const idx = FindDashIcon("DISC_BAY");
+        DashCatItems[5].Items.push({
+            Bay: true,
+            Name: BayLabel(),
+            Description: "",
+            Icon: (idx >= 0) ? idx : 26,
+            Type: "DIALOG",
+            Value: {
+                Type: "TEXT",
+                BG: false,
+                Text: BayText(),
+                Fun: function() {
+                    TrayToggle();
+                    System.sleep(1);
+                    UIAnimationDialogFade_Start(false);
+                }
+            }
+        });
+        bayItem = true;
+    }
+    function UpdateBayItem() {
+        for (let i = 0; i < DashCatItems[5].Items.length; i++) {
+            if (!DashCatItems[5].Items[i].hasOwnProperty("Bay")) { continue; }
+            DashCatItems[5].Items[i].Name = BayLabel();
+            DashCatItems[5].Items[i].Value.Text = BayText();
+            break;
+        }
+    }
 
     return {
         Process: function () {
-            if (!UserConfig.Disctray) { return; }
             if (frame !== 4) { frame++; return; }       // Avoid calling Check Disc Tray every frame.
+			const old = stat;
 			stat = System.checkDiscTray();
 
-			if (stat !== 0 && item)  { RemoveItem(); 	} // Disctray has been opened
-			if (stat === 0 && !item) { ProcessItem(); 	} // Disctray is closed and needs processing
+			if (!bayItem) { AddBayItem(); }
+			else if (stat !== old) { UpdateBayItem(); }
+
+			if (UserConfig.Disctray) {
+				if (stat !== 0 && item)  { RemoveItem(); 	} // Disctray has been opened
+				if (stat === 0 && !item) { ProcessItem(); 	} // Disctray is closed and needs processing
+			}
             frame = 0;
 		},
     };
