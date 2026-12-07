@@ -60,6 +60,7 @@
     <Confirm>
       <![CDATA[
         function(index, item) {
+            if (!SysCtl.FanSupported()) { return; }
             UserConfig.FanSpeed = index;
             CfgMan.PropertySet("main.cfg", "fan", index.toString());
             if (index > 0) { SysCtl.FanSpeed(index); }

@@ -41,8 +41,10 @@ const SysCtl = {
     },
     FanSpeed: function(level) {
         if (level < 1 || level > 3) { return; }
+        if (SYSCTL.FAN !== true) { dlog("SYSCTL: fan unsupported on this mechacon, ignored"); return; }
         SysCtl.Scmd(0x28, [level - 1]);
     },
+    FanSupported: function() { return SYSCTL.FAN === true; },
     ConsoleID: function() {
         if (!SysCtlInit()) { return ""; }
         const buff = new ArrayBuffer(8);
@@ -83,5 +85,12 @@ Tasks.Push(function() {
     const ver = (mv[0] << 16) | (mv[1] << 8) | mv[2];
     SYSCTL.FAN = ver >= 0x050400;
     dlog(`SYSCTL: mechacon=0x${ver.toString(16)} fan_control=${SYSCTL.FAN}`);
+    if (UserConfig.FanSpeed > 0 && !SYSCTL.FAN) {
+        // A fan level saved before the version gate existed would crash
+        // the EE on old mechacons (SCMD 0x28 unsupported). Heal the cfg.
+        UserConfig.FanSpeed = 0;
+        CfgMan.PropertySet("main.cfg", "fan", "0");
+        dlog("SYSCTL: fan unsupported, cfg fan reset to 0");
+    }
     if (UserConfig.FanSpeed > 0) { SysCtl.FanSpeed(UserConfig.FanSpeed); }
 });
