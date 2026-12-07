@@ -1243,12 +1243,13 @@ let gDevices    = getAvailableDevices();
 let ScrCanvas 	= Screen.getMode();
 const ee_info   = System.getCPUInfo();
 
-const vmodes    = [ Screen.NTSC, Screen.PAL, Screen.DTV_480p ];
+const vmodes    = [ Screen.NTSC, Screen.PAL, Screen.DTV_480p, Screen.DTV_720p, Screen.DTV_1080i ];
 ScrCanvas.width = (UserConfig.Aspect === 0) ? 640 : 704;
 if ('Vmode' in UserConfig) {
-    ScrCanvas.height    = (UserConfig.Vmode === 1) ? 512 : 480;
-    ScrCanvas.interlace = (UserConfig.Vmode === 2) ? Screen.PROGRESSIVE : Screen.INTERLACED;
-    ScrCanvas.field     = (UserConfig.Vmode === 2) ? Screen.FRAME : Screen.FIELD;
+    // 16:9 modes use a 640x360 canvas: the framebuffer must divide the display area evenly for GS magnification (720p = x2, 1080i = x3).
+    ScrCanvas.height    = (UserConfig.Vmode === 1) ? 512 : (UserConfig.Vmode >= 3) ? 360 : 480;
+    ScrCanvas.interlace = (UserConfig.Vmode === 2 || UserConfig.Vmode === 3) ? Screen.PROGRESSIVE : Screen.INTERLACED;
+    ScrCanvas.field     = (UserConfig.Vmode === 2 || UserConfig.Vmode === 3) ? Screen.FRAME : Screen.FIELD;
     ScrCanvas.mode      = vmodes[UserConfig.Vmode];
 }
 Screen.setMode(ScrCanvas);
