@@ -88,6 +88,7 @@ const jsList = [
 	`cfg`,		// Custom User Configurations.
     `system`,	// Main Constants and Generic Utilities.
     `thread`,   // Threads Handler.
+    `sysctl`,   // System Control (SCMD, Console ID, MECHACON, Power, Reboot).
     `net`,      // Network Handler.
     `date`,     // Date and Time Utilities.
 	`audio`,	// Sound Handler.

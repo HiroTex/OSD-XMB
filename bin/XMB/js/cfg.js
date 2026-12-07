@@ -11,6 +11,7 @@
 const UserConfig = {
     HDD: System.devices().some(dev => dev.name === "hdd"),
     Disctray: false,
+    FanSpeed: 0,
 	Language: GetOsdConfig("Language") - 1,
     ConfirmBtn: 0,
     Warning: 1,
@@ -67,6 +68,7 @@ function ReadUserSettings() {
 	if (config.length < 1) { return; }
 
     if ('cdvd'	     in config) { UserConfig.Disctray     = (config["cdvd"] === "true");    }
+    if ('fan'		 in config) { UserConfig.FanSpeed     = parseInt(config["fan"]); 		}
 	if ('lang'		 in config) { UserConfig.Language 	  = parseInt(config["lang"]); 		}
 	if ('btnType'	 in config) { UserConfig.ConfirmBtn   = parseInt(config["btnType"]); 	}
     if ('warn'	     in config) { UserConfig.Warning      = parseInt(config["warn"]); 	    }

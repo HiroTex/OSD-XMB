@@ -1,0 +1,78 @@
+const sysctlErlPath = `${PATHS.XMB}modules/sysctl.erl`;
+const SysCtlErl = { handle: undefined, scmd: 0, console_id: 0, mechacon_ver: 0, poweroff: 0, reboot: 0 };
+const SYSCTL = { ID: "", MV: "" };
+
+function SysCtlInit() {
+    if (SysCtlErl.handle !== undefined) { return true; }
+    if (!std.exists(sysctlErlPath)) { xlog("SYSCTL: sysctl.erl not found"); return false; }
+    const erl = System.loadReloc(sysctlErlPath);
+    if (erl === undefined) { xlog("SYSCTL: loadReloc failed"); return false; }
+    const names = ["sysctl_scmd", "sysctl_console_id", "sysctl_mechacon_ver", "sysctl_poweroff", "sysctl_reboot"];
+    for (let i = 0; i < names.length; i++) {
+        const sym = System.findRelocObject(names[i]);
+        if (sym === undefined) {
+            System.unloadReloc(erl);
+            xlog(`SYSCTL: ${names[i]} symbol not found`);
+            return false;
+        }
+        SysCtlErl[names[i].replace("sysctl_", "")] = sym;
+    }
+    SysCtlErl.handle = erl;
+    xlog("SYSCTL: module loaded");
+    return true;
+}
+
+const SysCtl = {
+    Scmd: function(cmd, inBytes) {
+        if (!SysCtlInit()) { return null; }
+        const inBuff = new ArrayBuffer(16);
+        const inLen = inBytes ? inBytes.length : 0;
+        if (inLen > 0) { new Uint8Array(inBuff).set(inBytes); }
+        const outBuff = new ArrayBuffer(16);
+        System.nativeCall(SysCtlErl.scmd, [
+            { type: System.T_INT, value: cmd },
+            { type: System.JS_BUFFER, value: inBuff },
+            { type: System.T_INT, value: inLen },
+            { type: System.JS_BUFFER, value: outBuff }
+        ], System.T_INT);
+        return new Uint8Array(outBuff);
+    },
+    FanSpeed: function(level) {
+        if (level < 0 || level > 3) { return; }
+        SysCtl.Scmd(0x3A, (level === 0) ? [0] : [level]);
+    },
+    ConsoleID: function() {
+        if (!SysCtlInit()) { return ""; }
+        const buff = new ArrayBuffer(8);
+        System.nativeCall(SysCtlErl.console_id, [{ type: System.JS_BUFFER, value: buff }], System.T_INT);
+        let hex = "";
+        const u8 = new Uint8Array(buff);
+        for (let i = 0; i < 8; i++) { hex += ("0" + u8[i].toString(16)).slice(-2); }
+        return hex.toUpperCase();
+    },
+    MechaconVersion: function() {
+        if (!SysCtlInit()) { return ""; }
+        const buff = new ArrayBuffer(4);
+        System.nativeCall(SysCtlErl.mechacon_ver, [{ type: System.JS_BUFFER, value: buff }], System.T_INT);
+        let hex = "";
+        const u8 = new Uint8Array(buff);
+        for (let i = 0; i < 4; i++) { hex += ("0" + u8[i].toString(16)).slice(-2); }
+        return hex.toUpperCase();
+    },
+    PowerOff: function() {
+        if (!SysCtlInit()) { return; }
+        System.nativeCall(SysCtlErl.poweroff, [], System.T_INT);
+    },
+    Reboot: function() {
+        if (!SysCtlInit()) { xlog("SYSCTL: reboot unavailable"); return; }
+        System.nativeCall(SysCtlErl.reboot, [], System.T_INT);
+        xlog("SYSCTL: reboot returned unexpectedly");
+    }
+};
+
+Tasks.Push(function() {
+    if (!SysCtlInit()) { return; }
+    SYSCTL.ID = SysCtl.ConsoleID();
+    SYSCTL.MV = SysCtl.MechaconVersion();
+    if (UserConfig.FanSpeed > 0) { SysCtl.FanSpeed(UserConfig.FanSpeed); }
+});
