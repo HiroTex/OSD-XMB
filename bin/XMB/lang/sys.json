@@ -108,6 +108,26 @@
     "Systeeminformatie",
     "Informação do Sistema"
   ],
+  "SETSYS6": {
+    "NAME": [
+      "Fan Speed",
+      "Vitesse du ventilateur",
+      "Velocidad del Ventilador",
+      "Lüftergeschwindigkeit",
+      "Velocità Ventola",
+      "Ventilatorsnelheid",
+      "Velocidade da Ventoinha"
+    ],
+    "DESC": [
+      "Adjusts the console cooling fan speed.",
+      "Règle la vitesse du ventilateur de refroidissement.",
+      "Ajusta la velocidad del ventilador de la consola.",
+      "Passt die Geschwindigkeit des Kühllüfters an.",
+      "Regola la velocità della ventola di raffreddamento.",
+      "Past de snelheid van de koelventilator aan.",
+      "Ajusta a velocidade da ventoinha de arrefecimento."
+    ]
+  },
   "SYSINFO": {
     "MODEL": [
       "Model",
@@ -162,6 +182,24 @@
       "Data di Costruzione",
       "Bouwdatum",
       "Data de Construção"
+    ],
+    "CONSOLE_ID": [
+      "Console ID",
+      "ID de console",
+      "ID de Consola",
+      "Konsolen-ID",
+      "ID della Console",
+      "Console-ID",
+      "ID da Consola"
+    ],
+    "MECHA": [
+      "MECHACON Version",
+      "Version MECHACON",
+      "Versión MECHACON",
+      "MECHACON-Version",
+      "Versione MECHACON",
+      "MECHACON-versie",
+      "Versão MECHACON"
     ]
   }
 }
