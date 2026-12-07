@@ -883,7 +883,7 @@ function ExecuteItem(Item) {
 function ExecuteSpecial() {
 	switch(gExit.Type) {
         case 0: System.exitToBrowser(); break;
-        case 1: gExit.To = "main.js"; break;
+        case 1: gExit.To = `${CWD}main.js`; break;
         case 2: SysCtl.Reboot(); break;
 	}
 }
@@ -1185,85 +1185,76 @@ function createFade() {	return { In: false,	Progress: 0.0f, Running: false }; }
 function alphaCap(a) {	if (a < 0) { a = 0; } if (a > 128) { a = 128; }	return a; }
 function getTimerSec(t) { return ~~(Timer.getTime(t) / 100000) }
 
-const VMODE_SWITCH = { ival: 0, timer: 0, target: null, prev: null, index: 0, keep: false, revert: false, done: false, lastLog: 0 };
-let VMODE_DEFER_IVAL = 0;
-let VMODE_DEFER_FN = null;
+let gVmodeAskTimer = 0;
+let gVmodeAskExit = false;
 
-function VmodeDefer(fn) {
-    if (VMODE_DEFER_IVAL) { return; }
-    VMODE_DEFER_FN = fn;
-    VMODE_DEFER_IVAL = os.setInterval(() => {
-        const f = VMODE_DEFER_FN;
-        VMODE_DEFER_FN = null;
-        os.clearInterval(VMODE_DEFER_IVAL);
-        VMODE_DEFER_IVAL = 0;
-        if (f) { f(); }
-    }, 0);
+// A runtime GS mode switch deadlocks the render loop on some modes
+// (720p/1080i froze the EE every time). Video mode and aspect changes
+// are therefore applied at the next script load instead: the selection
+// saves the request to main.cfg and soft-reloads the dashboard
+// (DashUISetSpecialExit(1) -> ExecuteSpecial -> std.reload), where the
+// mode is applied at system.js load, the same lifecycle point as the
+// native AthenaEnv init. After the boot completes, a confirmation
+// dialog asks the user to keep the mode; No or a 10 second timeout
+// reverts to the previous mode with another soft reload.
+function VmodeAskStart() {
+    gVmodeAsk = false;
+    gVmodeAskTimer = Timer.new();
+    Timer.reset(gVmodeAskTimer);
+    const dialog = {
+        Icon: -1,
+        BG: false,
+        Type: "CONFIRMATION",
+        Title: getLocalText(XMBLANG.DISPLAYSET1.NAME),
+        Text: getLocalText(XMBLANG.VMODE_MSG),
+        Timer: "10",
+        ENTER_BTN: true,
+        Confirm: function() {
+            const sel = DashUI.Dialog.Data[DashUI.Dialog.Level].Selected;
+            VmodeAskResolve(sel);
+            UIAnimationDialogFade_Start(false);
+        }
+    };
+    DashUISetDialog(dialog);
+    dlog("vmode ask dialog opened");
 }
 
-function VmodeSwitchArm(index) {
-    TmpCanvas = Screen.getMode();
-    // 16:9 modes use a 640x360 canvas: the framebuffer must divide the
-    // display area evenly for GS magnification (720p = x2, 1080i = x3).
-    VMODE_SWITCH.target = Object.assign({}, TmpCanvas, {
-        mode: vmodes[index],
-        height: (index === 1) ? 512 : (index >= 3) ? 360 : 480,
-        interlace: (index === 2 || index === 3) ? Screen.PROGRESSIVE : Screen.INTERLACED,
-        field: (index === 2 || index === 3) ? Screen.FRAME : Screen.FIELD
-    });
-    VMODE_SWITCH.prev = TmpCanvas;
-    VMODE_SWITCH.index = index;
-    VMODE_SWITCH.keep = false;
-    VMODE_SWITCH.revert = false;
-    VMODE_SWITCH.done = false;
-    VMODE_SWITCH.lastLog = 0;
-    VMODE_SWITCH.timer = Timer.new();
-    Timer.reset(VMODE_SWITCH.timer);
-    VMODE_SWITCH.ival = os.setInterval(VmodeSwitchTick, 0);
-    dlog(`vmode armed: idx=${index} want=0x${vmodes[index].toString(16)} prev=0x${TmpCanvas.mode.toString(16)} w=${TmpCanvas.width} h=${TmpCanvas.height} il=${TmpCanvas.interlace} f=${TmpCanvas.field}`);
-}
-
-function VmodeSwitchTick() {
-    const st = VMODE_SWITCH;
-    if (st.ival === 0 || st.done) { return; }
-
-    if (st.target !== null) {
-        const target = st.target;
-        st.target = null;
-        ScrCanvas = target;
-        Screen.setMode(ScrCanvas);
-        Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
-        DashUIConstantsInit();
-        const got = Screen.getMode();
-        dlog(`vmode applied: getMode=0x${got.mode.toString(16)} w=${got.width} h=${got.height} il=${got.interlace} f=${got.field}`);
-        if (got.mode !== target.mode) { dlog("vmode verify failed"); st.revert = true; }
+function VmodeAskResolve(sel) {
+    if (gVmodeAskTimer === 0) { return; }
+    Timer.destroy(gVmodeAskTimer);
+    gVmodeAskTimer = 0;
+    if (sel === 1) {
+        // The revert to the previous mode was already pre-written to
+        // main.cfg at boot, before the risky GS switch: nothing to save.
+        dlog("vmode ask: reverting to previous mode");
+        gVmodeAskExit = true;
     }
+    else {
+        const kept = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
+        dlog(`vmode ask: kept idx=${kept}`);
+        CfgMan.PropertySet("main.cfg", "vmode", kept.toString());
+    }
+    CfgMan.PropertySet("main.cfg", "vmodeAsk", "0");
+}
 
-    const elapsed = getTimerSec(st.timer);
-    if (!st.revert && !st.keep) {
-        if (elapsed >= st.lastLog + 20) { st.lastLog = elapsed; dlog(`vmode tick elapsed=${elapsed} mode=0x${ScrCanvas.mode.toString(16)}`); }
+function VmodeAskTick() {
+    if (gVmodeAskTimer !== 0) {
+        const elapsed = getTimerSec(gVmodeAskTimer);
+        if (elapsed >= 100) {
+            dlog("vmode ask: timeout, reverting");
+            VmodeAskResolve(1);
+            UIAnimationDialogFade_Start(false);
+            return;
+        }
         if (DashUI.Dialog.Level >= 0) {
             const data = DashUI.Dialog.Data[DashUI.Dialog.Level];
             if (data && ('Timer' in data)) { data.Timer = (10 - ~~(elapsed / 10)).toString(); }
         }
+        return;
     }
-
-    if (st.keep || st.revert || (elapsed > 100)) {
-        st.done = true;
-        os.clearInterval(st.ival);
-        st.ival = 0;
-        Timer.destroy(st.timer);
-        const reason = st.revert ? "user revert" : st.keep ? "kept" : "timeout revert";
-        if (!st.keep) {
-            dlog(`vmode ${reason}`);
-            ScrCanvas = st.prev;
-            Screen.setMode(ScrCanvas);
-            Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
-            DashUIConstantsInit();
-            DashUI.SelectedItem.Value.Default = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
-        }
-        if (DashUI.Dialog.Level >= 0) { UIAnimationDialogFade_Start(false); }
-        dlog(`vmode settled at 0x${ScrCanvas.mode.toString(16)}`);
+    if (gVmodeAskExit && (DashUI.Dialog.Level < 0)) {
+        gVmodeAskExit = false;
+        DashUISetSpecialExit(1);
     }
 }
 function getLocalText(t) { return ((Array.isArray(t)) ? t[UserConfig.Language] : t); }
@@ -1333,7 +1324,16 @@ const ee_info   = System.getCPUInfo();
 
 const vmodes    = [ Screen.NTSC, Screen.PAL, Screen.DTV_480p, Screen.DTV_720p, Screen.DTV_1080i ];
 ScrCanvas.width = (UserConfig.Aspect === 0) ? 640 : 704;
+let gVmodeAsk = (UserConfig.VmodeAsk === 1);
 if ('Vmode' in UserConfig) {
+    if (gVmodeAsk) {
+        // Unconfirmed mode from the last restart: pre-write the revert so
+        // a crash during the GS switch below cannot leave the console
+        // stuck in an unreadable mode, then apply the new mode this boot.
+        const prev = (('VmodePrev' in UserConfig) && !isNaN(UserConfig.VmodePrev)) ? UserConfig.VmodePrev : 1;
+        CfgMan.PropertySet("main.cfg", "vmode", prev.toString());
+        CfgMan.Process();
+    }
     // 16:9 modes use a 640x360 canvas: the framebuffer must divide the display area evenly for GS magnification (720p = x2, 1080i = x3).
     ScrCanvas.height    = (UserConfig.Vmode === 1) ? 512 : (UserConfig.Vmode >= 3) ? 360 : 480;
     ScrCanvas.interlace = (UserConfig.Vmode === 2 || UserConfig.Vmode === 3) ? Screen.PROGRESSIVE : Screen.INTERLACED;
@@ -1345,4 +1345,5 @@ let TmpCanvas = Screen.getMode();
 
 ftxtWrite(`${PATHS.XMB}log.txt`, ""); // Init Log File.
 dlog(`boot vmode=${ScrCanvas.mode} w=${ScrCanvas.width} h=${ScrCanvas.height} il=${ScrCanvas.interlace} f=${ScrCanvas.field} -> applied=${TmpCanvas.mode}`);
+if (gVmodeAsk) { dlog(`vmode arm: applied idx=${UserConfig.Vmode} prev=${UserConfig.VmodePrev}, revert pre-written, ask pending`); }
 console.log("INIT LIB: SYSTEM COMPLETE");

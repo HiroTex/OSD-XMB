@@ -126,6 +126,8 @@ function main() {
 	// Threaded Operations
     ImageCache.Process();
     Tasks.Process();
+    CfgMan.Process();
+    VmodeAskTick();
 
     if (gExit.To) {
         iopResNet(System.boot_path);

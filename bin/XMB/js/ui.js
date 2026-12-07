@@ -126,6 +126,7 @@ function BootSequenceHandler() {
 			if (DashUI.AnimationQueue.length < 1) {
 				DashUI.BootState++;
 				DashUI.State.Next = 1;
+				if (gVmodeAsk) { VmodeAskStart(); }
 			}
 			break;
 	}
