@@ -355,8 +355,7 @@ function DashCustomizableElementsInit() {
         "dash_clock_outline.png",
         "dash_clock_face.png",
         "dash_clock_hour.png",
-        "dash_clock_min.png",
-        "dash_clock_sec.png"
+        "dash_clock_min.png"
     ];
 
     const objects = [
@@ -368,8 +367,7 @@ function DashCustomizableElementsInit() {
         "ClockOutline",
         "ClockFace",
         "ClockHour",
-        "ClockMin",
-        "ClockSec"
+        "ClockMin"
     ]
 
     for (let i = 0; i < elements.length; i++) {
@@ -442,8 +440,8 @@ function DashUIConstantsInit() {
     UICONST.ClockX = ScrCanvas.width - 194;
     UICONST.ClockY = 35;
     UICONST.ClockIcoX = ScrCanvas.width - 24;
-    UICONST.ClockFaceX = ScrCanvas.width - 48;
-    UICONST.ClockFaceY = UICONST.ClockY - 5;
+    UICONST.ClockFaceX = ScrCanvas.width - 56;
+    UICONST.ClockFaceY = UICONST.ClockY - 13;
     UICONST.ClockTextObj.Scale = FontObj.SizeM;
     UICONST.BootInfo.SfxFrame = 12;
     UICONST.BootInfo.StateDurations = [63, 127, 29, 127, 63, 119, 127];
@@ -769,7 +767,6 @@ function DrawUIClock() {
         const face = DashElements.ClockFace;
         const hour = DashElements.ClockHour;
         const min  = DashElements.ClockMin;
-        const sec  = DashElements.ClockSec;
         const fx   = UICONST.ClockFaceX;
         const fy   = UICONST.ClockFaceY;
 
@@ -780,12 +777,9 @@ function DrawUIClock() {
         hour.angle = ((gTime.hour % 12) + (gTime.minute / 60)) * (Math.PI / 6);
         min.color  = col;
         min.angle  = (gTime.minute + (gTime.second / 60)) * (Math.PI / 30);
-        sec.color  = col;
-        sec.angle  = gTime.second * (Math.PI / 30);
 
         hour.draw(fx, fy);
         min.draw(fx, fy);
-        sec.draw(fx, fy);
     }
 
 	UIClockText(a);
