@@ -40,8 +40,8 @@ const SysCtl = {
         return out;
     },
     FanSpeed: function(level) {
-        if (level < 0 || level > 3) { return; }
-        SysCtl.Scmd(0x3A, (level === 0) ? [0] : [level]);
+        if (level < 1 || level > 3) { return; }
+        SysCtl.Scmd(0x28, [level - 1]);
     },
     ConsoleID: function() {
         if (!SysCtlInit()) { return ""; }
@@ -57,8 +57,9 @@ const SysCtl = {
         if (!SysCtlInit()) { return ""; }
         const buff = new ArrayBuffer(4);
         const r = System.nativeCall(SysCtlErl.mechacon_ver, [{ type: System.JS_BUFFER, value: buff }], System.T_INT);
-        let hex = "";
         const u8 = new Uint8Array(buff);
+        SysCtlErl.mvRaw = [u8[0], u8[1], u8[2]];
+        let hex = "";
         for (let i = 0; i < 4; i++) { hex += ("0" + u8[i].toString(16)).slice(-2); }
         dlog(`SYSCTL: mv=${hex} r=${r}`);
         return hex.toUpperCase();
@@ -78,5 +79,9 @@ Tasks.Push(function() {
     if (!SysCtlInit()) { return; }
     SYSCTL.ID = SysCtl.ConsoleID();
     SYSCTL.MV = SysCtl.MechaconVersion();
+    const mv = SysCtlErl.mvRaw || [0, 0, 0];
+    const ver = (mv[0] << 16) | (mv[1] << 8) | mv[2];
+    SYSCTL.FAN = ver >= 0x050400;
+    dlog(`SYSCTL: mechacon=0x${ver.toString(16)} fan_control=${SYSCTL.FAN}`);
     if (UserConfig.FanSpeed > 0) { SysCtl.FanSpeed(UserConfig.FanSpeed); }
 });

@@ -62,7 +62,7 @@
         function(index, item) {
             UserConfig.FanSpeed = index;
             CfgMan.PropertySet("main.cfg", "fan", index.toString());
-            SysCtl.FanSpeed(index);
+            if (index > 0) { SysCtl.FanSpeed(index); }
         }
       ]]>
     </Confirm>
