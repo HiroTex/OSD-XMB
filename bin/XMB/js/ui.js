@@ -352,7 +352,11 @@ function DashCustomizableElementsInit() {
         "dash_submenu.png",
         "dash_pbar.png",
         "dash_clock.png",
-        "dash_clock_outline.png"
+        "dash_clock_outline.png",
+        "dash_clock_face.png",
+        "dash_clock_hour.png",
+        "dash_clock_min.png",
+        "dash_clock_sec.png"
     ];
 
     const objects = [
@@ -361,7 +365,11 @@ function DashCustomizableElementsInit() {
         "Arrow",
         "Pbar",
         "ClockIco",
-        "ClockOutline"
+        "ClockOutline",
+        "ClockFace",
+        "ClockHour",
+        "ClockMin",
+        "ClockSec"
     ]
 
     for (let i = 0; i < elements.length; i++) {
@@ -434,6 +442,8 @@ function DashUIConstantsInit() {
     UICONST.ClockX = ScrCanvas.width - 194;
     UICONST.ClockY = 35;
     UICONST.ClockIcoX = ScrCanvas.width - 24;
+    UICONST.ClockFaceX = ScrCanvas.width - 48;
+    UICONST.ClockFaceY = UICONST.ClockY - 5;
     UICONST.ClockTextObj.Scale = FontObj.SizeM;
     UICONST.BootInfo.SfxFrame = 12;
     UICONST.BootInfo.StateDurations = [63, 127, 29, 127, 63, 119, 127];
@@ -728,7 +738,6 @@ function DrawUIClock() {
 	const p = getFadeProgress(DashUI.Clock.Fade);
 	const a   = ~~(128 * p);
 	const box = DashElements.ClockOutline;
-    const ico = DashElements.ClockIco;
     const col = Color.setA(box.color, a);
     const y   = UICONST.ClockY;
     const x   = UICONST.ClockX;
@@ -757,8 +766,26 @@ function DrawUIClock() {
         });
     }
     else {
-        ico.color = col;
-        ico.draw(UICONST.ClockIcoX, y + 7);
+        const face = DashElements.ClockFace;
+        const hour = DashElements.ClockHour;
+        const min  = DashElements.ClockMin;
+        const sec  = DashElements.ClockSec;
+        const fx   = UICONST.ClockFaceX;
+        const fy   = UICONST.ClockFaceY;
+
+        face.color = col;
+        face.draw(fx, fy);
+
+        hour.color = col;
+        hour.angle = ((gTime.hour % 12) + (gTime.minute / 60)) * (Math.PI / 6);
+        min.color  = col;
+        min.angle  = (gTime.minute + (gTime.second / 60)) * (Math.PI / 30);
+        sec.color  = col;
+        sec.angle  = gTime.second * (Math.PI / 30);
+
+        hour.draw(fx, fy);
+        min.draw(fx, fy);
+        sec.draw(fx, fy);
     }
 
 	UIClockText(a);
