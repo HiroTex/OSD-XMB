@@ -109,7 +109,6 @@ function main() {
 
     // Update Global Variables.
     getLocalTime();
-    VmodeWatchdog();
 
     MainMutex.lock();
 

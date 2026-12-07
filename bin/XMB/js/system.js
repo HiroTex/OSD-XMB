@@ -1185,46 +1185,85 @@ function createFade() {	return { In: false,	Progress: 0.0f, Running: false }; }
 function alphaCap(a) {	if (a < 0) { a = 0; } if (a > 128) { a = 128; }	return a; }
 function getTimerSec(t) { return ~~(Timer.getTime(t) / 100000) }
 
-const VMODE_REVERT = { active: false, timer: 0, prev: null, lastLog: 0 };
+const VMODE_SWITCH = { ival: 0, timer: 0, target: null, prev: null, index: 0, keep: false, revert: false, done: false, lastLog: 0 };
+let VMODE_DEFER_IVAL = 0;
+let VMODE_DEFER_FN = null;
 
-function VmodeRevertStart(prevMode) {
-    VMODE_REVERT.prev = prevMode;
-    VMODE_REVERT.timer = Timer.new();
-    Timer.reset(VMODE_REVERT.timer);
-    VMODE_REVERT.lastLog = 0;
-    VMODE_REVERT.active = true;
-    dlog("vmode watchdog armed, revert in 10s unless confirmed");
+function VmodeDefer(fn) {
+    if (VMODE_DEFER_IVAL) { return; }
+    VMODE_DEFER_FN = fn;
+    VMODE_DEFER_IVAL = os.setInterval(() => {
+        const f = VMODE_DEFER_FN;
+        VMODE_DEFER_FN = null;
+        os.clearInterval(VMODE_DEFER_IVAL);
+        VMODE_DEFER_IVAL = 0;
+        if (f) { f(); }
+    }, 0);
 }
 
-function VmodeRevertCancel() {
-    if (!VMODE_REVERT.active) { return; }
-    Timer.destroy(VMODE_REVERT.timer);
-    VMODE_REVERT.active = false;
-    dlog("vmode watchdog cancelled");
+function VmodeSwitchArm(index) {
+    TmpCanvas = Screen.getMode();
+    // 16:9 modes use a 640x360 canvas: the framebuffer must divide the
+    // display area evenly for GS magnification (720p = x2, 1080i = x3).
+    VMODE_SWITCH.target = Object.assign({}, TmpCanvas, {
+        mode: vmodes[index],
+        height: (index === 1) ? 512 : (index >= 3) ? 360 : 480,
+        interlace: (index === 2 || index === 3) ? Screen.PROGRESSIVE : Screen.INTERLACED,
+        field: (index === 2 || index === 3) ? Screen.FRAME : Screen.FIELD
+    });
+    VMODE_SWITCH.prev = TmpCanvas;
+    VMODE_SWITCH.index = index;
+    VMODE_SWITCH.keep = false;
+    VMODE_SWITCH.revert = false;
+    VMODE_SWITCH.done = false;
+    VMODE_SWITCH.lastLog = 0;
+    VMODE_SWITCH.timer = Timer.new();
+    Timer.reset(VMODE_SWITCH.timer);
+    VMODE_SWITCH.ival = os.setInterval(VmodeSwitchTick, 0);
+    dlog(`vmode armed: idx=${index} want=0x${vmodes[index].toString(16)} prev=0x${TmpCanvas.mode.toString(16)} w=${TmpCanvas.width} h=${TmpCanvas.height} il=${TmpCanvas.interlace} f=${TmpCanvas.field}`);
 }
 
-function VmodeWatchdog() {
-    if (!VMODE_REVERT.active) { return; }
-    const elapsed = getTimerSec(VMODE_REVERT.timer);
-    if (elapsed > 100) {
-        dlog(`vmode watchdog revert at elapsed=${elapsed}`);
-        ScrCanvas = VMODE_REVERT.prev;
+function VmodeSwitchTick() {
+    const st = VMODE_SWITCH;
+    if (st.ival === 0 || st.done) { return; }
+
+    if (st.target !== null) {
+        const target = st.target;
+        st.target = null;
+        ScrCanvas = target;
         Screen.setMode(ScrCanvas);
         Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
-        DashUI.SelectedItem.Value.Default = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
         DashUIConstantsInit();
-        VMODE_REVERT.active = false;
-        Timer.destroy(VMODE_REVERT.timer);
-        UIAnimationDialogFade_Start(false);
-        return;
+        const got = Screen.getMode();
+        dlog(`vmode applied: getMode=0x${got.mode.toString(16)} w=${got.width} h=${got.height} il=${got.interlace} f=${got.field}`);
+        if (got.mode !== target.mode) { dlog("vmode verify failed"); st.revert = true; }
     }
-    if (elapsed >= VMODE_REVERT.lastLog + 20) {
-        VMODE_REVERT.lastLog = elapsed;
-        dlog(`vmode tick elapsed=${elapsed} mode=0x${ScrCanvas.mode.toString(16)}`);
+
+    const elapsed = getTimerSec(st.timer);
+    if (!st.revert && !st.keep) {
+        if (elapsed >= st.lastLog + 20) { st.lastLog = elapsed; dlog(`vmode tick elapsed=${elapsed} mode=0x${ScrCanvas.mode.toString(16)}`); }
+        if (DashUI.Dialog.Level >= 0) {
+            const data = DashUI.Dialog.Data[DashUI.Dialog.Level];
+            if (data && ('Timer' in data)) { data.Timer = (10 - ~~(elapsed / 10)).toString(); }
+        }
     }
-    if (DashUI.Dialog.Level >= 0) {
-        const data = DashUI.Dialog.Data[DashUI.Dialog.Level];
-        if (data && ('Timer' in data)) { data.Timer = (10 - ~~(elapsed / 10)).toString(); }
+
+    if (st.keep || st.revert || (elapsed > 100)) {
+        st.done = true;
+        os.clearInterval(st.ival);
+        st.ival = 0;
+        Timer.destroy(st.timer);
+        const reason = st.revert ? "user revert" : st.keep ? "kept" : "timeout revert";
+        if (!st.keep) {
+            dlog(`vmode ${reason}`);
+            ScrCanvas = st.prev;
+            Screen.setMode(ScrCanvas);
+            Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
+            DashUIConstantsInit();
+            DashUI.SelectedItem.Value.Default = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
+        }
+        if (DashUI.Dialog.Level >= 0) { UIAnimationDialogFade_Start(false); }
+        dlog(`vmode settled at 0x${ScrCanvas.mode.toString(16)}`);
     }
 }
 function getLocalText(t) { return ((Array.isArray(t)) ? t[UserConfig.Language] : t); }
