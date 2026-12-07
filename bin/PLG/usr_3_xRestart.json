@@ -1,0 +1,16 @@
+{
+  "Name": [
+    "Restart Console",
+    "Redémarrer la console",
+    "Reiniciar Consola",
+    "Konsole neu starten",
+    "Riavvia Console",
+    "Console herstarten",
+    "Reiniciar Consola"
+  ],
+  "Description": "",
+  "Icon": "OSD",
+  "Category": 0,
+  "Type": "CODE",
+  "Value": 2
+}

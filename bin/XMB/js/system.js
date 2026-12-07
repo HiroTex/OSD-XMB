@@ -884,6 +884,7 @@ function ExecuteSpecial() {
 	switch(gExit.Type) {
         case 0: System.exitToBrowser(); break;
         case 1: gExit.To = "main.js"; break;
+        case 2: SysCtl.Reboot(); break;
 	}
 }
 function ExecuteELF() {
