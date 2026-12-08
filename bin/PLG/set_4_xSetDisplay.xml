@@ -3,30 +3,16 @@
     <Component Name="NTSC" Icon="-1"/>
     <Component Name="PAL" Icon="-1"/>
     <Component Name="DTV 480p" Icon="-1"/>
-    <Dialog Type="CONFIRMATION" BG="false" Icon="SET_DISPLAY" Title="{DISPLAYSET1.NAME}" Text="{VMODE_MSG}" ConfirmBtn="true">
-      <Confirm>
-        <![CDATA[
-          function() {
-            const sel = DashUI.Dialog.Data[DashUI.Dialog.Level].Selected;
-            if (sel === 1) {
-              ScrCanvas = TmpCanvas;
-              DashUI.SelectedItem.Value.Default = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
-              Screen.setMode(ScrCanvas);
-              Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
-              DashUIConstantsInit();
-            }
-            else { CfgMan.PropertySet("main.cfg", "vmode", DashUI.SelectedItem.Value.Default.toString()); }
-            UIAnimationDialogFade_Start(false);
-          }
-        ]]>
-      </Confirm>
-    </Dialog>
+    <Component Name="DTV 720p" Icon="-1"/>
+    <Component Name="DTV 1080i" Icon="-1"/>
     <Default>
       <![CDATA[
         switch(ScrCanvas.mode) {
             case Screen.NTSC: return 0; break;
             case Screen.PAL: return 1; break;
             case Screen.DTV_480p: return 2; break;
+            case Screen.DTV_720p: return 3; break;
+            case Screen.DTV_1080i: return 4; break;
         }
       ]]>
     </Default>
@@ -34,40 +20,14 @@
       <![CDATA[
         function(index, item) {
           if (ScrCanvas.mode === vmodes[index]) { return; }
-
-          TmpCanvas = Screen.getMode();
-          ScrCanvas.height = (index === 1) ? 512 : 480;
-          ScrCanvas.interlace = (index === 2) ? Screen.PROGRESSIVE : Screen.INTERLACED;
-          ScrCanvas.field = (index === 2) ? Screen.FRAME : Screen.FIELD;
-          ScrCanvas.mode = vmodes[index];
-          Screen.setMode(ScrCanvas);
-          Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
-          DashUIConstantsInit();
-          DashUISetDialog(DashUI.Context.ItemCollection[DashUI.Context.Level].Dialog);
-          const defText = PreprocessText(DashUI.Dialog.Data[DashUI.Dialog.Level].Text);
-          globalThis.vmodeTmr = Timer.new();
-          Timer.reset(vmodeTmr);
-          Timer.resume(vmodeTmr);
-          let ival = os.setInterval(() => {
-            const elapsed = getTimerSec(vmodeTmr);
-            if (elapsed > 200) {
-              ScrCanvas = TmpCanvas;
-              DashUI.SelectedItem.Value.Default = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
-              Timer.destroy(vmodeTmr);
-              Screen.setMode(ScrCanvas);
-              Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
-              DashUIConstantsInit();
-              os.clearInterval(ival);
-              UIAnimationDialogFade_Start(false);
-            }
-            else if (DashUI.Dialog.Level < 0) {
-              Timer.destroy(vmodeTmr);
-              os.clearInterval(ival);
-            }
-            else {
-              DashUI.Dialog.Data[DashUI.Dialog.Level].Timer = (25 -  ~~(elapsed / 8)).toString();
-            }
-          }, 0);
+          // In-process switch: the current mode is pre-written durably as
+          // the crash fallback, the GS is switched at the top of the next
+          // frame, and the ask dialog reverts in-process on No or on the
+          // 10s timeout. No ELF restart, no IOP reset, no reboot. The
+          // context menu closes through the production back path since
+          // nothing reboots anymore.
+          VmodeRequest(index, false);
+          DashUIBackFromContextMenu();
         }
       ]]>
     </Confirm>
@@ -78,12 +38,11 @@
     <Confirm>
       <![CDATA[
         function(index, item) {
-            UserConfig.Aspect = index;
-			      ScrCanvas.width = (index === 0) ? 640 : 704;
-            Screen.setMode(ScrCanvas);
-            Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
-            DashUIConstantsInit();
-            CfgMan.PropertySet("main.cfg", "aspect", index.toString());
+          if (UserConfig.Aspect === index) { return; }
+          // Live canvas width change on the current mode, applied
+          // in-process like a video mode switch.
+          VmodeAspectRequest(index);
+          DashUIBackFromContextMenu();
         }
       ]]>
     </Confirm>

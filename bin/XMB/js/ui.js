@@ -126,6 +126,7 @@ function BootSequenceHandler() {
 			if (DashUI.AnimationQueue.length < 1) {
 				DashUI.BootState++;
 				DashUI.State.Next = 1;
+				if (gVmodeAsk) { VmodeAskStart(); }
 			}
 			break;
 	}
@@ -352,7 +353,10 @@ function DashCustomizableElementsInit() {
         "dash_submenu.png",
         "dash_pbar.png",
         "dash_clock.png",
-        "dash_clock_outline.png"
+        "dash_clock_outline.png",
+        "dash_clock_face.png",
+        "dash_clock_hour.png",
+        "dash_clock_min.png"
     ];
 
     const objects = [
@@ -361,7 +365,10 @@ function DashCustomizableElementsInit() {
         "Arrow",
         "Pbar",
         "ClockIco",
-        "ClockOutline"
+        "ClockOutline",
+        "ClockFace",
+        "ClockHour",
+        "ClockMin"
     ]
 
     for (let i = 0; i < elements.length; i++) {
@@ -424,16 +431,9 @@ function DashUIConstantsInit() {
     UICONST.IcoUnselMod = 24;
     UICONST.SubItemSlotSize = 52;
     UICONST.ScreenDrawLimit = 64;
-    UICONST.PIC2X = (ScrCanvas.width >> 1) - 90;
-    UICONST.PIC2Y = (ScrCanvas.height >> 1) - 30;
-    UICONST.PbarBaseX = 60;
-    UICONST.PbarCenterWidth = ScrCanvas.width - 120;
-    UICONST.ContextPreviewOptionX = ScrCanvas.width - 75;
-    UICONST.ScrLowerLimit = ScrCanvas.height + UICONST.ScreenDrawLimit;
-    UICONST.ScrRightLimit = ScrCanvas.width + UICONST.ScreenDrawLimit;
-    UICONST.ClockX = ScrCanvas.width - 194;
+    DashUIVmodeRelayout();
     UICONST.ClockY = 35;
-    UICONST.ClockIcoX = ScrCanvas.width - 24;
+    UICONST.ClockFaceY = UICONST.ClockY - 13;
     UICONST.ClockTextObj.Scale = FontObj.SizeM;
     UICONST.BootInfo.SfxFrame = 12;
     UICONST.BootInfo.StateDurations = [63, 127, 29, 127, 63, 119, 127];
@@ -442,32 +442,46 @@ function DashUIConstantsInit() {
 		Alignment: "CENTER",
         Scale: FontObj.SizeM
 	};
+    UICONST.Fun = {
+        SubMenuFade: () => UIAnimationCommon_Work(DashUI.SubMenu.Animation.Fade, 0.04f),
+        SubMenuPrevFade: () => UIAnimationCommon_Work(DashUI.SubMenu.PrevAnimation.Fade, 0.04f),
+        DialogContentFade: () => UIAnimationCommon_Work(DashUI.Dialog.ContentFade, 0.04f),
+        DialogAnimation: () => UIAnimationCommon_Work(DashUI.Dialog.Animation, 0.15f)
+    };
+}
+/* Recomputes every ScrCanvas-dependent UI constant for the current video
+   mode. Called at boot and again after each in-process mode switch; safe
+   to run while the dashboard is live and preserves registered layers. */
+function DashUIVmodeRelayout() {
+    UICONST.PIC2X = (ScrCanvas.width >> 1) - 90;
+    UICONST.PIC2Y = (ScrCanvas.height >> 1) - 30;
+    UICONST.PbarCenterWidth = ScrCanvas.width - 120;
+    UICONST.ContextPreviewOptionX = ScrCanvas.width - 75;
+    UICONST.ScrLowerLimit = ScrCanvas.height + UICONST.ScreenDrawLimit;
+    UICONST.ScrRightLimit = ScrCanvas.width + UICONST.ScreenDrawLimit;
+    UICONST.ClockX = ScrCanvas.width - 194;
+    UICONST.ClockIcoX = ScrCanvas.width - 24;
+    UICONST.ClockFaceX = ScrCanvas.width - 56;
     UICONST.BootLogoY = ~~(ScrCanvas.height / 3) + 20;
     UICONST.BootLogoX = ScrCanvas.width - DashElements.BootLogo.width;
     UICONST.Category.IconX = (ScrCanvas.width >> 1) - 178;
     UICONST.Category.IconY = (ScrCanvas.height >> 1) - 120;
-    UICONST.Category.SubX = 110;
     UICONST.CatItems.IconX = (ScrCanvas.width >> 1) - 178;
     UICONST.CatItems.IconY = (ScrCanvas.height >> 1) - 32;
     UICONST.CatItems.TextX = (ScrCanvas.width >> 1) - 80;
     UICONST.CatItems.TextY = (ScrCanvas.height >> 1) - 16;
-    UICONST.CatItems.SubNoSelX = 46;
     UICONST.SubItems.ArrowX = (ScrCanvas.width >> 1) - 204;
     UICONST.SubItems.ArrowY = (ScrCanvas.height >> 1) - 6;
     UICONST.SubItems.IconX = (ScrCanvas.width >> 1) - 174;
     UICONST.SubItems.IconY = (ScrCanvas.height >> 1) - 32;
     UICONST.SubItems.TextX = (ScrCanvas.width >> 1) - 90;
     UICONST.SubItems.TextY = (ScrCanvas.height >> 1) - 16;
-    UICONST.SubItems.PrevSelX = 116;
-    UICONST.SubItems.PrevUnselX = 70;
     UICONST.OptionBox.XBOX = ScrCanvas.width - 100;
     UICONST.OptionBox.YBOX = ScrCanvas.height - 70;
     UICONST.OptionBox.XICO = ScrCanvas.width - 93;
     UICONST.OptionBox.YICO = ScrCanvas.height - 34;
     UICONST.OptionBox.XTXT = ScrCanvas.width - 73;
     UICONST.OptionBox.YTXT = ScrCanvas.height - 42;
-    UICONST.Context.BoxX = 180;
-    UICONST.Context.BoxA = 116;
     UICONST.Context.BaseX = ScrCanvas.width - 164;
     UICONST.Context.BaseY = (ScrCanvas.height >> 1) - 15;
     UICONST.Context.PreviewImgX = ScrCanvas.width - 450;
@@ -478,12 +492,6 @@ function DashUIConstantsInit() {
     UICONST.DialogInfo.NameX = - (ScrCanvas.width >> 1) - 15;
     UICONST.DialogInfo.NameY = (ScrCanvas.height >> 1);
     UICONST.DialogInfo.DescX = (ScrCanvas.width >> 1);
-    UICONST.Fun = {
-        SubMenuFade: () => UIAnimationCommon_Work(DashUI.SubMenu.Animation.Fade, 0.04f),
-        SubMenuPrevFade: () => UIAnimationCommon_Work(DashUI.SubMenu.PrevAnimation.Fade, 0.04f),
-        DialogContentFade: () => UIAnimationCommon_Work(DashUI.Dialog.ContentFade, 0.04f),
-        DialogAnimation: () => UIAnimationCommon_Work(DashUI.Dialog.Animation, 0.15f)
-    };
 }
 function DashUICustomizationInit() {
     UICONST.ClockTextColor = {};
@@ -728,7 +736,6 @@ function DrawUIClock() {
 	const p = getFadeProgress(DashUI.Clock.Fade);
 	const a   = ~~(128 * p);
 	const box = DashElements.ClockOutline;
-    const ico = DashElements.ClockIco;
     const col = Color.setA(box.color, a);
     const y   = UICONST.ClockY;
     const x   = UICONST.ClockX;
@@ -757,8 +764,22 @@ function DrawUIClock() {
         });
     }
     else {
-        ico.color = col;
-        ico.draw(UICONST.ClockIcoX, y + 7);
+        const face = DashElements.ClockFace;
+        const hour = DashElements.ClockHour;
+        const min  = DashElements.ClockMin;
+        const fx   = UICONST.ClockFaceX;
+        const fy   = UICONST.ClockFaceY;
+
+        face.color = col;
+        face.draw(fx, fy);
+
+        hour.color = col;
+        hour.angle = ((gTime.hour % 12) + (gTime.minute / 60)) * (Math.PI / 6);
+        min.color  = col;
+        min.angle  = (gTime.minute + (gTime.second / 60)) * (Math.PI / 30);
+
+        hour.draw(fx, fy);
+        min.draw(fx, fy);
     }
 
 	UIClockText(a);
@@ -2577,6 +2598,106 @@ function UIAnimationParentalDialogChange_Start(delta) {
     data.TmpCode[data.Selected] = next;
     UIAnimationDialogAnimStart();
 }
+function GetDaysInMonth(month, year) {
+	const dim = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+	if ((month === 2) && ((year & 3) === 0) && ((year % 100 !== 0) || (year % 400 === 0))) { return 29; }
+	return dim[month - 1];
+}
+function GetTimeSetFields() {
+	// Fields in display order. Date order follows the user setting.
+	if (UserConfig.DateFormat === 1) {
+		return [
+			{ key: "month",  min: 1,    max: 12   },
+			{ key: "day",    min: 1,    max: 31   },
+			{ key: "year",   min: 2000, max: 2099 },
+			{ key: "hour",   min: 0,    max: 23   },
+			{ key: "minute", min: 0,    max: 59   }
+		];
+	}
+	return [
+		{ key: "day",    min: 1,    max: 31   },
+		{ key: "month",  min: 1,    max: 12   },
+		{ key: "year",   min: 2000, max: 2099 },
+		{ key: "hour",   min: 0,    max: 23   },
+		{ key: "minute", min: 0,    max: 59   }
+	];
+}
+function UIAnimationTimeSetChange_Start(delta) {
+	const data = DashUI.Dialog.Data[DashUI.Dialog.Level];
+	if (!('DT' in data)) { return; }
+
+	const fields = GetTimeSetFields();
+	const field = fields[data.Selected];
+	const max = (field.key === "day") ? GetDaysInMonth(data.DT.month, data.DT.year) : field.max;
+
+	let value = data.DT[field.key] + delta;
+	value = (value > max) ? field.min : ((value < field.min) ? max : value);
+	data.DT[field.key] = value;
+
+	if ((field.key === "month") || (field.key === "year")) {
+		const dim = GetDaysInMonth(data.DT.month, data.DT.year);
+		if (data.DT.day > dim) { data.DT.day = dim; }
+	}
+
+	UIAnimationDialogAnimStart();
+}
+function DrawUIDialogTimeSetScreen(data, baseA) {
+	if (!('Selected' in data)) { data.Selected = 0; }
+	if (!('DT' in data)) {
+		data.DT = { year: gTime.year, month: gTime.month, day: gTime.day, hour: gTime.hour, minute: gTime.minute };
+	}
+
+	if (DashUI.AnimationQueue.length < 1) { SetPadEvents_TimeSet(); }
+
+	const Message = {
+		Text: getLocalText(data.Text),
+		Alignment: "CENTER",
+        Position: { X: 0, Y: -40 },
+        Alpha: baseA
+	};
+
+	TxtPrint(Message);
+
+	// Field and separator centers relative to the screen middle.
+	const FieldX = [ -104, -60, -2, 60, 104 ];
+	const SeparatorX = [ { X: -82, T: "/" }, { X: -38, T: "/" }, { X: 82, T: ":" } ];
+	const fields = GetTimeSetFields();
+
+	for (let i = 0; i < SeparatorX.length; i++) {
+		const sep = {
+			Text: [ SeparatorX[i].T ],
+			Alignment: "CENTER",
+			Position: { X: SeparatorX[i].X, Y: 41 },
+			Alpha: baseA
+		};
+		TxtPrint(sep);
+	}
+
+	for (let i = 0; i < fields.length; i++) {
+		const field = fields[i];
+		const text = (field.key === "year") ? data.DT.year.toString().padStart(4, '0') : data.DT[field.key].toString().padStart(2, '0');
+		const fieldText = {
+			Text: [ text ],
+			Alignment: "CENTER",
+			Position: { X: FieldX[i], Y: 41 },
+			Alpha: baseA,
+			Glow: ((i === data.Selected) && (baseA === 128)),
+		};
+		TxtPrint(fieldText);
+	}
+
+	const baseY = (ScrCanvas.height >> 1) + 20;
+	const arrowX = (ScrCanvas.width >> 1) + FieldX[data.Selected];
+	const arrowElement = DashElements.Arrow;
+	arrowElement.angle = -0.5f;
+	arrowElement.width = 16;
+	arrowElement.height = 16;
+	arrowElement.color = Color.setA(arrowElement.color,baseA);
+	arrowElement.draw(arrowX, baseY + 5);
+	arrowElement.angle = 0.5f;
+	arrowElement.draw(arrowX, baseY + 31);
+	arrowElement.angle = 0.0f;
+}
 function DrawUIDialogParentalScreen(data, baseA) {
 	if (!('Selected' in data)) { data.Selected = 0; }
 	if (!('TmpCode' in data)) { data.TmpCode = [ 0, 0, 0, 0]; }
@@ -2847,6 +2968,7 @@ function DrawUIDialog() {
 		case "INFO":            DrawUIDialogInfoScreen(data, contentAlpha); break;
 		case "PARENTAL_SET":
 		case "PARENTAL_CHECK":  DrawUIDialogParentalScreen(data, contentAlpha); break;
+		case "TIME_SET":        DrawUIDialogTimeSetScreen(data, contentAlpha); break;
     }
 
     if ('ElementIcon' in data) {

@@ -244,6 +244,20 @@ function DisableCustomBgImg() {
     })
 }
 
+/* Re-fits cached background images to the current canvas after an
+   in-process mode switch. BgTex/BgDailyOv are resized every frame by
+   DrawTexture/DrawDailyOverlay, only these two keep load-time sizes. */
+function BgRelayout() {
+    if (BgElements.BgImage.Image) {
+        BgElements.BgImage.Image.width = ScrCanvas.width;
+        BgElements.BgImage.Image.height = ScrCanvas.height;
+    }
+    if (BgElements.BgImage.TmpImage) {
+        BgElements.BgImage.TmpImage.width = ScrCanvas.width;
+        BgElements.BgImage.TmpImage.height = ScrCanvas.height;
+    }
+}
+
 //////////////////////////////////////////////////////////////////////////
 ///*				   			 Init Work							  *///
 //////////////////////////////////////////////////////////////////////////

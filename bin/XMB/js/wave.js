@@ -1,5 +1,5 @@
 //////////////////////////////////////////////////////////////////////////
-///*				   				WAVE							  *///
+///*				   			  WAVE							  *///
 /// 				   		  										   ///
 ///					The Background Wave visual effect.				   ///
 /// 				   		  										   ///
@@ -15,6 +15,8 @@ const Waves = (() => {
     const data       = {};
     data.Y1          = [];
     data.Y2          = [];
+    data.Y1T         = 0;
+    data.Y2T         = 0;
 
     // Wave constants
     const wave1ColorBottom = Color.new(0, 0, 0, 36);
@@ -23,6 +25,7 @@ const Waves = (() => {
     const wave2Amplitude   = 32;
     const waveLength       = 0.005f;
     const wave2Speed       = 0.042f;
+    const glowHeight       = 4;
 
     // Precompute x-wave values
     const precomputedXWave = [];
@@ -35,7 +38,7 @@ const Waves = (() => {
 
     precomputeValues();
 
-    let wave2ColorTop, wave2ColorBottom;
+    let wave2ColorTop, wave2ColorBottom, wave2ColorGlow;
 
     function SetColor(themeColor) {
         const r = Math.min(themeColor.R + 65, 255);
@@ -44,6 +47,48 @@ const Waves = (() => {
 
         wave2ColorTop = Color.new(r, g, b, 127);
         wave2ColorBottom = Color.new(r, g, b, 96);
+        wave2ColorGlow = Color.new(r, g, b, 0);
+    }
+
+    function ComputeYs(baseYStart) {
+        data.Y1 = [];
+        data.Y2 = [];
+        const timeWave1 = time * wave1Speed;
+        const timeWave2 = time * wave2Speed;
+
+        for (let x = 0; x <= screenWidth; x += step) {
+            const waveX = precomputedXWave[x];
+            data.Y1[x] = ~~(baseYStart + Math.sinf(waveX + timeWave1) * wave1Amplitude);
+            data.Y2[x] = ~~(baseYStart + Math.sinf(waveX + timeWave2) * wave2Amplitude);
+        }
+
+        data.Y1T = ~~(baseYStart + Math.sinf(screenWidth * waveLength + timeWave1) * wave1Amplitude);
+        data.Y2T = ~~(baseYStart + Math.sinf(screenWidth * waveLength + timeWave2) * wave2Amplitude);
+    }
+
+    // The wave silhouette is drawn as a chain of quads sharing their top
+    // edge, so the GS rasterizes one continuous diagonal per segment
+    // instead of a 6px staircase of axis-aligned rect edges.
+    function DrawStrips() {
+        const H = screenHeight;
+        for (let x = 0; x < screenWidth; x += step) {
+            let nx = x + step;
+            if (nx > screenWidth) { nx = screenWidth; }
+
+            const last = (nx === screenWidth);
+            const y1a = data.Y1[x];
+            const y2a = data.Y2[x];
+            const y1b = last ? data.Y1T : data.Y1[nx];
+            const y2b = last ? data.Y2T : data.Y2[nx];
+
+            Draw.quad(x, y1a, nx, y1b, x, H, nx, H, wave1ColorBottom);
+
+            Draw.quad(x, y2a - glowHeight, nx, y2b - glowHeight, x, y2a, nx, y2b,
+                wave2ColorGlow, wave2ColorGlow, wave2ColorTop, wave2ColorTop);
+
+            Draw.quad(x, y2a, nx, y2b, x, H, nx, H,
+                wave2ColorTop, wave2ColorTop, wave2ColorBottom, wave2ColorBottom);
+        }
     }
 
     function Render() {
@@ -55,35 +100,11 @@ const Waves = (() => {
         }
 
         if (frame % 2 !== 0) {
-            for (let x = 0; x <= screenWidth; x += step) {
-                const rectW = (x + step > screenWidth) ? screenWidth - x : step;
-                Draw.rect(x, data.Y1[x], rectW, screenHeight, wave1ColorBottom);
-                Draw.rect(x, data.Y2[x] - 1, rectW, 2, wave2ColorTop);
-                Draw.rect(x, data.Y2[x], rectW, screenHeight, wave2ColorBottom);
-            }
+            DrawStrips();
         }
         else {
-            data.Y1 = [];
-            data.Y2 = [];
-            const timeWave1 = time * wave1Speed;
-            const timeWave2 = time * wave2Speed;
-
-            for (let x = 0; x <= screenWidth; x += step) {
-                const waveX = precomputedXWave[x];
-
-                const y1 = Math.sinf(waveX + timeWave1) * wave1Amplitude;
-                const y2 = Math.sinf(waveX + timeWave2) * wave2Amplitude;
-
-                data.Y1[x] = ~~(baseYStart + y1);
-                data.Y2[x] = ~~(baseYStart + y2);
-
-                const rectW = (x + step > screenWidth) ? screenWidth - x : step;
-
-                Draw.rect(x, data.Y1[x], rectW, screenHeight, wave1ColorBottom);
-                Draw.rect(x, data.Y2[x] - 1, rectW, 2, wave2ColorTop);
-                Draw.rect(x, data.Y2[x], rectW, screenHeight, wave2ColorBottom);
-            }
-
+            ComputeYs(baseYStart);
+            DrawStrips();
             time++; if (time === 6284) time = 0;
         }
 

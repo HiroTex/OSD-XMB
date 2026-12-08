@@ -43,8 +43,8 @@ class DateExtractor {
         }
     }
 
-    extract(timezoneOffset) {
-        const timestamp = Date.now() - 43200000; // Ajuste de 12 horas para Athena
+    extract(timezoneOffset, extraMs = 0) {
+        const timestamp = Date.now() - 43200000 + extraMs; // Ajuste de 12 horas para Athena
         const totalDays = ~~(timestamp / this.msPerDay);
         const msOfDay = timestamp % this.msPerDay;
 
@@ -130,10 +130,7 @@ class DateExtractor {
         };
     }
 }
-function getLocalTime() {
-    let mOffset = 0; // Adjust for Athena bug
-
-    // Apply Timezone if necessary.
+function getTimezoneMinutes() {
     let gmtOffset = GetOsdConfig("Timezone");
     if ((gmtOffset & 0x400) !== 0) {
         gmtOffset ^= 0x7ff; // Flip bits
@@ -142,17 +139,86 @@ function getLocalTime() {
         gmtOffset /= 60;	// Get Hours
     }
 
-    if (gTimezone !== 0) { mOffset = gTimezone * 60; }
-    else if (gmtOffset !== 0) { mOffset = gmtOffset * 60; }
+    if (gTimezone !== 0) { return gTimezone * 60; }
+    else if (gmtOffset !== 0) { return gmtOffset * 60; }
+
+    return 0;
+}
+
+function getLocalTime() {
+    // Apply Timezone if necessary.
+    const mOffset = getTimezoneMinutes();
 
     // Athena has a bug where the current time is shifted 12 hours ahead.
-    gTime = gDateExtractor.extract(mOffset);
+    gTime = gDateExtractor.extract(mOffset, gTimeOffset * 1000);
+}
+
+//////////////////////////////////////////////////////////////////////////
+////*				   			Set Date and Time				  *///
+//////////////////////////////////////////////////////////////////////////
+
+/*	Info:
+
+    Sets the console clock to the given local date and time.
+
+    The correction is applied immediately through gTimeOffset, so the
+    dashboard clock updates without a reboot.
+
+    timeOffset (seconds) and timeAnchor (epoch seconds of the requested
+    moment) are persisted unconditionally. At the next boot the offset
+    is applied only when the raw clock falls outside a window around
+    the anchor moment: behind it by more than 10 minutes, or ahead of
+    it by more than 400 days. An RTC that survived on its own reports
+    the anchor moment or slightly later, so the offset is skipped and
+    never applied twice. A dead battery resets the RTC to year 2000
+    (or a frozen old date), and a garbage RTC can also run forward by
+    years, both outside the window, so the saved correction is applied
+    again. Consoles with a legacy cfg (offset without anchor) apply
+    the offset only when the raw clock is clearly not current
+    (pre-2020).
+*/
+
+function SetDateAndTime(year, month, day, hour, minute) {
+    const tzMinutes = getTimezoneMinutes();
+
+    // The pipeline adds the timezone on top of the raw timestamp, so
+    // the raw target is the requested local moment minus the timezone.
+    const targetRawMs = Date.UTC(year, month - 1, day, hour, minute, 0) - (tzMinutes * 60000);
+
+    const rawNowMs = Date.now() - 43200000; // Same 12 hours adjustment the extractor applies.
+    gTimeOffset = Math.round((targetRawMs - rawNowMs) / 1000);
+    gTimeAnchor = Math.round(targetRawMs / 1000);
+    getLocalTime();
+
+    dlog(`DATE: set target=${targetRawMs} offset=${gTimeOffset} anchor=${gTimeAnchor}`);
+    CfgMan.PropertySet("main.cfg", "timeOffset", gTimeOffset.toString());
+    CfgMan.PropertySet("main.cfg", "timeAnchor", gTimeAnchor.toString());
 }
 
 const gDateExtractor = new DateExtractor();
-let gTimezone = parseInt(GetCfgUserSetting("gTimezone"));
+let gTimezone = parseFloat(GetCfgUserSetting("gTimezone"));
 if (isNaN(gTimezone)) { gTimezone = 0; }
+let gTimeOffset = parseInt(GetCfgUserSetting("timeOffset"));
+if (isNaN(gTimeOffset)) { gTimeOffset = 0; }
+let gTimeAnchor = parseInt(GetCfgUserSetting("timeAnchor"));
+if (isNaN(gTimeAnchor)) { gTimeAnchor = 0; }
 let gTime = {};
-getLocalTime();
 
+(function() {
+    const rawNowMs = Date.now() - 43200000;
+    // The raw clock is trusted only inside a window around the anchor:
+    // behind it by more than 10 minutes, or ahead of it by more than
+    // 400 days, means the RTC lost or regenerated its time and the
+    // saved correction has to be applied again.
+    let windowLo = Date.UTC(2020, 0, 1);
+    let windowHi = Infinity;
+    if (gTimeAnchor > 0) {
+        windowLo = (gTimeAnchor * 1000) - 600000;
+        windowHi = (gTimeAnchor * 1000) + (400 * 86400000);
+    }
+    const applied = (gTimeOffset !== 0) && ((rawNowMs < windowLo) || (rawNowMs > windowHi));
+    dlog(`DATE: raw=${rawNowMs} anchor=${gTimeAnchor} offset=${gTimeOffset} applied=${applied ? 1 : 0}`);
+    if (!applied) { gTimeOffset = 0; }
+    getLocalTime();
+})();
 console.log("INIT LIB: DATE COMPLETE");

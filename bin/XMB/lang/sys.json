@@ -1,167 +1,205 @@
 {
-  "SETSYS0": {
-    "NAME": [
-      "System settings",
-      "Paramètres système",
-      "Ajustes de Sistema",
-      "System-Einstellungen",
-      "Impostazioni del sistema",
-      "Systeeminstellingen",
-      "Definições de Sistema"
-    ],
-    "DESC": [
-      "Adjusts settings for this PS2 system.",
-      "Réglez les paramètres de ce système PS2.",
-      "Ajusta la configuración de este sistema PS2.",
-      "Einstellungen für dieses PS2-System anpassen.",
-      "Regola le impostazioni di questo sistema PS2.",
-      "Pas de instellingen van dit PS2-systeem aan.",
-      "Ajuste as configurações deste sistema PS2."
-    ]
-  },
-  "SETSYS1": {
-    "NAME": [
-      "Language",
-      "Langue",
-      "Idioma",
-      "Sprache",
-      "Lingua",
-      "Taal",
-      "Idioma"
-    ],
-    "DESC": [
-      "Set the system Language.",
-      "Définir la langue du système.",
-      "Establecer el idioma del sistema.",
-      "Systemsprache festlegen.",
-      "Seleziona la lingua del sistema.",
-      "Stel de systeemtaal in.",
-      "Definir o idioma do sistema."
-    ]
-  },
-  "SETSYS2": {
-    "NAME": [
-      "Confirmation Button",
-      "Bouton de confirmation",
-      "Botón de confirmación",
-      "Bestätigungstaste",
-      "Pulsante di conferma",
-      "Bevestigingsknop",
-      "Botão de Confirmação"
-    ],
-    "DESC": [
-      "Sets the confirmation button type.",
-      "Définit le type de bouton de confirmation.",
-      "Establece el tipo de botón de confirmación.",
-      "Legt den Typ der Bestätigungstaste.",
-      "Imposta il tipo di pulsante di conferma.",
-      "Stelt het type bevestigingsknop.",
-      "Define o tipo de botão de confirmação."
-    ]
-  },
-  "SETSYS3": {
-    "NAME": [
-      "Warning Message",
-      "Message d'avertissement",
-      "Mensaje de Advertencia",
-      "Warnmeldung",
-      "Messaggio di Avvertenza",
-      "Waarschuwingsbericht",
-      "Mensagem de Aviso"
-    ],
-    "DESC": [
-      "Show the Epilepsy Warning message.",
-      "Afficher le message d'avertissement sur l'épilepsie.",
-      "Muestra la advertencia de epilepsia inicial.",
-      "Zeigt die Epilepsie-Warnmeldung an.",
-      "Mostra il messaggio di avviso di epilessia.",
-      "Toon het epilepsie-waarschuwingsbericht.",
-      "Mostrar a mensagem de aviso de epilepsia."
-    ]
-  },
-  "SETSYS4": {
-    "NAME": [
-      "Disc Tray Reading",
-      "Lecture du plateau de disque",
-      "Lectura de Bandeja de Disco",
-      "Laufwerksschacht-Lesung",
-      "Lettura del Vassoio del Disco",
-      "Lezen van de Disc Tray",
-      "Leitura da Bandeja de Disco"
-    ],
-    "DESC": [
-      "Enable physical disc reading.",
-      "Activer la lecture des disques physiques.",
-      "Habilitar la lectura de discos físicos.",
-      "Physisches Lesen von Discs aktivieren.",
-      "Abilita la lettura dei dischi fisici.",
-      "Fysiek schijf lezen inschakelen.",
-      "Ativar a leitura de discos físicos."
-    ]
-  },
-  "SETSYS5": [
-    "System Information",
-    "Informations système",
-    "Información del Sistema",
-    "Systeminformationen",
-    "Informazioni sul sistema",
-    "Systeeminformatie",
-    "Informação do Sistema"
+ "SETSYS0": {
+  "NAME": [
+   "System settings",
+   "Paramètres système",
+   "Ajustes de Sistema",
+   "System-Einstellungen",
+   "Impostazioni del sistema",
+   "Systeeminstellingen",
+   "Definições de Sistema"
   ],
-  "SYSINFO": {
-    "MODEL": [
-      "Model",
-      "Modèle",
-      "Modelo",
-      "Modell",
-      "Modello",
-      "Model",
-      "Modelo"
-    ],
-    "BROWSER": [
-      "Browser",
-      "Navigateur",
-      "Navegador",
-      "Browser",
-      "Browser",
-      "Browser",
-      "Navegador"
-    ],
-    "CD_PLAYER": [
-      "CD Player",
-      "Lecteur CD",
-      "Reproductor de CD",
-      "CD-Player",
-      "Lettore CD",
-      "CD-speler",
-      "Leitor de CD"
-    ],
-    "DVD_PLAYER": [
-      "DVD Player",
-      "Lecteur DVD",
-      "Reproductor de DVD",
-      "DVD-Player",
-      "Lettore DVD",
-      "DVD-speler",
-      "Leitor de DVD"
-    ],
-    "CONSOLE_TYPE": [
-      "Console Type",
-      "Type de console",
-      "Tipo de Consola",
-      "Konsolentyp",
-      "Tipo di Console",
-      "Type Console",
-      "Tipo de Console"
-    ],
-    "BUILD_DATE": [
-      "Build Date",
-      "Date de fabrication",
-      "Fecha de Fabricación",
-      "Build-Datum",
-      "Data di Costruzione",
-      "Bouwdatum",
-      "Data de Construção"
-    ]
-  }
+  "DESC": [
+   "Adjusts settings for this PS2 system.",
+   "Réglez les paramètres de ce système PS2.",
+   "Ajusta la configuración de este sistema PS2.",
+   "Einstellungen für dieses PS2-System anpassen.",
+   "Regola le impostazioni di questo sistema PS2.",
+   "Pas de instellingen van dit PS2-systeem aan.",
+   "Ajuste as configurações deste sistema PS2."
+  ]
+ },
+ "SETSYS1": {
+  "NAME": [
+   "Language",
+   "Langue",
+   "Idioma",
+   "Sprache",
+   "Lingua",
+   "Taal",
+   "Idioma"
+  ],
+  "DESC": [
+   "Set the system Language.",
+   "Définir la langue du système.",
+   "Establecer el idioma del sistema.",
+   "Systemsprache festlegen.",
+   "Seleziona la lingua del sistema.",
+   "Stel de systeemtaal in.",
+   "Definir o idioma do sistema."
+  ]
+ },
+ "SETSYS2": {
+  "NAME": [
+   "Confirmation Button",
+   "Bouton de confirmation",
+   "Botón de confirmación",
+   "Bestätigungstaste",
+   "Pulsante di conferma",
+   "Bevestigingsknop",
+   "Botão de Confirmação"
+  ],
+  "DESC": [
+   "Sets the confirmation button type.",
+   "Définit le type de bouton de confirmation.",
+   "Establece el tipo de botón de confirmación.",
+   "Legt den Typ der Bestätigungstaste.",
+   "Imposta il tipo di pulsante di conferma.",
+   "Stelt het type bevestigingsknop.",
+   "Define o tipo de botão de confirmação."
+  ]
+ },
+ "SETSYS3": {
+  "NAME": [
+   "Warning Message",
+   "Message d'avertissement",
+   "Mensaje de Advertencia",
+   "Warnmeldung",
+   "Messaggio di Avvertenza",
+   "Waarschuwingsbericht",
+   "Mensagem de Aviso"
+  ],
+  "DESC": [
+   "Show the Epilepsy Warning message.",
+   "Afficher le message d'avertissement sur l'épilepsie.",
+   "Muestra la advertencia de epilepsia inicial.",
+   "Zeigt die Epilepsie-Warnmeldung an.",
+   "Mostra il messaggio di avviso di epilessia.",
+   "Toon het epilepsie-waarschuwingsbericht.",
+   "Mostrar a mensagem de aviso de epilepsia."
+  ]
+ },
+ "SETSYS4": {
+  "NAME": [
+   "Disc Tray Reading",
+   "Lecture du plateau de disque",
+   "Lectura de Bandeja de Disco",
+   "Laufwerksschacht-Lesung",
+   "Lettura del Vassoio del Disco",
+   "Lezen van de Disc Tray",
+   "Leitura da Bandeja de Disco"
+  ],
+  "DESC": [
+   "Enable physical disc reading.",
+   "Activer la lecture des disques physiques.",
+   "Habilitar la lectura de discos físicos.",
+   "Physisches Lesen von Discs aktivieren.",
+   "Abilita la lettura dei dischi fisici.",
+   "Fysiek schijf lezen inschakelen.",
+   "Ativar a leitura de discos físicos."
+  ]
+ },
+ "SETSYS5": [
+  "System Information",
+  "Informations système",
+  "Información del Sistema",
+  "Systeminformationen",
+  "Informazioni sul sistema",
+  "Systeeminformatie",
+  "Informação do Sistema"
+ ],
+ "SETSYS6": {
+  "NAME": [
+   "Fan Speed",
+   "Vitesse du ventilateur",
+   "Velocidad del Ventilador",
+   "Lüftergeschwindigkeit",
+   "Velocità Ventola",
+   "Ventilatorsnelheid",
+   "Velocidade da Ventoinha"
+  ],
+  "DESC": [
+   "Adjusts the console cooling fan speed. Needs a SCPH-50000 or newer console.",
+   "Règle la vitesse du ventilateur. Nécessite une console SCPH-50000 ou plus récente.",
+   "Ajusta la velocidad del ventilador. Requiere una consola SCPH-50000 o más nueva.",
+   "Passt die Lüftergeschwindigkeit an. Erfordert eine SCPH-50000 oder neuere Konsole.",
+   "Regola la velocità della ventola. Richiede una console SCPH-50000 o più recente.",
+   "Past de ventilatorsnelheid aan. Vereist een SCPH-50000 of nieuwere console.",
+   "Ajusta a velocidade do ventilador. Requer um console SCPH-50000 ou mais novo."
+  ]
+ },
+ "SYSINFO": {
+  "MODEL": [
+   "Model",
+   "Modèle",
+   "Modelo",
+   "Modell",
+   "Modello",
+   "Model",
+   "Modelo"
+  ],
+  "BROWSER": [
+   "Browser",
+   "Navigateur",
+   "Navegador",
+   "Browser",
+   "Browser",
+   "Browser",
+   "Navegador"
+  ],
+  "CD_PLAYER": [
+   "CD Player",
+   "Lecteur CD",
+   "Reproductor de CD",
+   "CD-Player",
+   "Lettore CD",
+   "CD-speler",
+   "Leitor de CD"
+  ],
+  "DVD_PLAYER": [
+   "DVD Player",
+   "Lecteur DVD",
+   "Reproductor de DVD",
+   "DVD-Player",
+   "Lettore DVD",
+   "DVD-speler",
+   "Leitor de DVD"
+  ],
+  "CONSOLE_TYPE": [
+   "Console Type",
+   "Type de console",
+   "Tipo de Consola",
+   "Konsolentyp",
+   "Tipo di Console",
+   "Type Console",
+   "Tipo de Console"
+  ],
+  "BUILD_DATE": [
+   "Build Date",
+   "Date de fabrication",
+   "Fecha de Fabricación",
+   "Build-Datum",
+   "Data di Costruzione",
+   "Bouwdatum",
+   "Data de Construção"
+  ],
+  "CONSOLE_ID": [
+   "Console ID",
+   "ID de console",
+   "ID de Consola",
+   "Konsolen-ID",
+   "ID della Console",
+   "Console-ID",
+   "ID da Consola"
+  ],
+  "MECHA": [
+   "MECHACON Version",
+   "Version MECHACON",
+   "Versión MECHACON",
+   "MECHACON-Version",
+   "Versione MECHACON",
+   "MECHACON-versie",
+   "Versão MECHACON"
+  ]
+ }
 }

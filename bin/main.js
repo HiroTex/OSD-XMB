@@ -4,11 +4,23 @@
 
 os.sleep(1000); // Wait for modules to load.
 
+// Deployment marker: this build locates itself by modesw.flag, so the
+// folder may carry any unique name and may sit at any depth on the device.
+const MODESW_MARKER = "modesw.flag";
+
+function hasModeswMarker(dir) {
+    if (!dir) { return false; }
+    const d = (dir.endsWith('/')) ? dir : (dir + "/");
+    if (!std.exists(d)) { return false; }
+    const listing = os.readdir(d)[0];
+    return (Array.isArray(listing) && listing.includes(MODESW_MARKER));
+}
+
 function InitCWD() {
 
-    // Try OS Current Working Directory.
+    // Try OS Current Working Directory (boot ELF folder, e.g. host: root).
     const oscwd = os.getcwd()[0];
-    if (os.readdir(oscwd)[0].includes("XMB")) {
+    if (hasModeswMarker(oscwd)) {
         return ((oscwd.endsWith('/')) ? oscwd : (oscwd + "/"));
     }
 
@@ -22,12 +34,14 @@ function InitCWD() {
                     const root = `mass${j.toString()}:`;
                     const bdm = System.getBDMInfo(root);
                     if (!bdm) { break; }
-                    const dir = os.readdir(root)[0];
-                    if (dir.includes("XMB")) {
-                        return root;
-                    } else if (dir.includes("OSDXMB")) {
-                        if (os.readdir(`${root}OSDXMB/`)[0].includes("XMB")) {
-                            return `${root}OSDXMB/`;
+                    // Marker at the device root or one level down (any folder name).
+                    if (hasModeswMarker(root)) { return root; }
+                    const subs = os.readdir(root)[0];
+                    if (Array.isArray(subs)) {
+                        for (let s = 0; s < subs.length; s++) {
+                            if ((subs[s] === ".") || (subs[s] === "..")) { continue; }
+                            const sub = `${root}${subs[s]}/`;
+                            if (hasModeswMarker(sub)) { return sub; }
                         }
                     }
                 }
@@ -35,34 +49,36 @@ function InitCWD() {
             case "mmce":
                 for (let j = 0; j < 2; j++) {
                     const root = `mmce${j.toString()}:/`;
-                    const dir = os.readdir(root)[0];
-                    if (dir.includes("XMB")) {
-                        return root;
-                    } else if (dir.includes("OSDXMB")) {
-                        if (os.readdir(`${root}OSDXMB/`)[0].includes("XMB")) {
-                            return `${root}OSDXMB/`;
+                    if (hasModeswMarker(root)) { return root; }
+                    const subs = os.readdir(root)[0];
+                    if (Array.isArray(subs)) {
+                        for (let s = 0; s < subs.length; s++) {
+                            if ((subs[s] === ".") || (subs[s] === "..")) { continue; }
+                            const sub = `${root}${subs[s]}/`;
+                            if (hasModeswMarker(sub)) { return sub; }
                         }
                     }
                 }
                 break;
             case "hdd":
                 System.mount("pfs0:", "hdd0:__common");
-                if (os.readdir("pfs0:/").includes("OSDXMB")) { return "pfs0:/OSDXMB/"; }
+                if (hasModeswMarker("pfs0:/")) { return "pfs0:/"; }
+                if (hasModeswMarker("pfs0:/OSDXMB/")) { return "pfs0:/OSDXMB/"; }
                 System.umount("pfs0:");
                 break;
         }
     }
 
 	// Lastly, try MC directories as last resource.
-    if (os.readdir("mc0:/")[0].includes("OSDXMB")) {
-        if (os.readdir("mc0:/OSDXMB/")[0].includes("XMB")) {
-            return "mc0:/OSDXMB/";
-        }
-    }
-    else if (os.readdir("mc1:/")[0].includes("OSDXMB")) {
-        if (os.readdir("mc1:/OSDXMB/")[0].includes("XMB")) {
-            return "mc1:/OSDXMB/";
-        }
+    if (hasModeswMarker("mc0:/")) { return "mc0:/"; }
+    if (hasModeswMarker("mc0:/OSDXMB/")) { return "mc0:/OSDXMB/"; }
+    if (hasModeswMarker("mc1:/")) { return "mc1:/"; }
+    if (hasModeswMarker("mc1:/OSDXMB/")) { return "mc1:/OSDXMB/"; }
+
+    // Legacy fallback: unmarked folder that still looks like OSDXMB.
+    const legacy = ((oscwd && (os.readdir(oscwd)[0] || []).includes("XMB"))) ? oscwd : null;
+    if (legacy) {
+        return ((legacy.endsWith('/')) ? legacy : (legacy + "/"));
     }
 
 	throw new Error("System Assets not Found.");
@@ -88,6 +104,7 @@ const jsList = [
 	`cfg`,		// Custom User Configurations.
     `system`,	// Main Constants and Generic Utilities.
     `thread`,   // Threads Handler.
+    `sysctl`,   // System Control (SCMD, Console ID, MECHACON, Power, Reboot).
     `net`,      // Network Handler.
     `date`,     // Date and Time Utilities.
 	`audio`,	// Sound Handler.
@@ -98,13 +115,35 @@ const jsList = [
 	`ui`		// Main XMB User Interface Module.
 ];
 
-jsList.forEach((js) => { std.loadScript(`${PATHS.XMB}js/${js}.js`); });
+jsList.forEach((js, index) => {
+    const trace = index > jsList.indexOf("system");
+    if (trace) dlog(`boot: loading ${js}`);
+    try {
+        std.loadScript(`${PATHS.XMB}js/${js}.js`);
+    } catch (err) {
+        if (trace) dlog(`boot: ${js}: ${err} ${err && err.stack || ""}`);
+        throw err;
+    }
+});
+
+// Optional validation harness: only mounts when the test marker file is
+// present. A delivered deployment never ships modesw-test.flag, so this
+// is inert outside the lab test instance.
+if (std.exists(`${CWD}modesw-test.flag`)) {
+    dlog("modesw: test harness requested");
+    std.loadScript(`${PATHS.XMB}js/testrun.js`);
+}
 
 //////////////////////////////////////////////////////////////////////////
 ///*				   			Execute App							  *///
 //////////////////////////////////////////////////////////////////////////
 
 function main() {
+
+    // In-process video mode switch point: applies any armed mode change
+    // at the top of the frame, before this frame draws anything, so the
+    // whole frame renders into the new mode's freshly allocated buffers.
+    VmodeFrameApply();
 
     // Update Global Variables.
     getLocalTime();
@@ -125,16 +164,45 @@ function main() {
 	// Threaded Operations
     ImageCache.Process();
     Tasks.Process();
+    CfgMan.Process();
+    VmodeAskTick();
 
     if (gExit.To) {
-        iopResNet(System.boot_path);
+        // Self-reload must not reset the IOP: on mass:/host: the reset
+        // tears down the boot device before the restart can re-read the
+        // dashboard. std.reload is not an alternative either: it asserts
+        // in JS_FreeRuntime on the live XMB objects and the recreated VM
+        // hangs before main.js runs again. The no-reset ExecPS2 loader
+        // (same mechanism as the ExecuteELF self-restart) keeps the IOP,
+        // the boot device and file I/O alive and re-executes the ELF.
         Screen.clear();
         Screen.flip();
-        std.reload(gExit.To);
+        dlog("self-reload via no-reset ELF restart");
+        System.loadELF(`${CWD}OSDXMB.ELF`, [], false);
     }
 }
 
 Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
 if (gDebug) Screen.setFrameCounter(true);
 Screen.setVSync(true);
-Screen.display(main);
+dlog("boot: entering display");
+let bootFrames = 0;
+Screen.display(() => {
+    if (bootFrames === 0) dlog("boot: first frame entered");
+    if (bootFrames === 1) dlog("boot: second frame entered");
+    try {
+        main();
+    } catch (err) {
+        dlog(`frame: ${err} ${err && err.stack || ""}`);
+        throw err;
+    }
+    if (globalThis.InprocTestTick) {
+        try {
+            InprocTestTick();
+        } catch (err) {
+            dlog(`inproc-test: tick: ${err} ${err && err.stack || ""}`);
+        }
+    }
+    if (bootFrames === 0) dlog("boot: first callback completed");
+    if (bootFrames < 2) bootFrames++;
+});

@@ -70,28 +70,38 @@ Read [The App freezes exactly after the Boot sequence](#troubleshooting).
         - `Air Paint`, resembling one of the PS3's default Themes.
         - `PSX`, based on the appearance of the XMB Dashboard of the DESR PSX Console.
   	  
+- **Live video mode and aspect switching**:
+    - Video mode changes (NTSC, PAL, DTV 480p, DTV 720p, DTV 1080i) and the screen aspect (4:3/16:9) apply **in-process** — the dashboard switches the GS at the frame boundary, without rebooting.
+    - After each video mode change the dashboard asks whether to keep it: choose **Yes** to keep the new mode, or **No** — or just leave the dialog alone for ~10 seconds — and the dashboard reverts to the previous mode by itself.
+    - The previous mode is written durably to `CFG/main.cfg` before the risky switch, so even a crash or power loss in the middle of a switch boots back into the previous mode. Keeping a mode persists it the same way.
+    - The whole UI (clock, progress bar, menus) re-fits itself to the new resolution live.
+    - All five video modes were validated in PCSX2 with the bundled emulator tests and confirmed on real hardware.
+
 - **Network Connection**:
     - OSD-XMB can connect to the Internet by using the "Network Settings" on the "Settings" category.
     - While you are connected to the net, OSD-XMB can fetch Game Artwork from [this database](https://github.com/HiroTex/OSD-XMB-ARTDB).
     - To automatically download game artwork, do not open the "Playstation" and/or "Playstation 2" game folders before initializing the Network. After you have initialized the Network, you can navigate your games and the App will automatically start downloading available artwork from the Database. If you have already opened the game folders then you have to manually update the game artwork through the "Update Game Resources" item on the "Network" category.
     - To manually download Game Artwork by using the "Update Game Resources" item on the "Network" category, your games must be already identified (their Game-ID must be displayed below the game's Name).
 
+## Installation
+
+1. Download the latest release ZIP from the [releases page](https://github.com/nSan11ty/OSD-XMB/releases/latest).
+2. Extract it — you get an `OSDXMB` folder containing the dashboard (`OSDXMB.ELF`, `main.js`, `athena.ini`) together with all asset folders.
+3. Copy the whole `OSDXMB` folder to your preferred device (USB drive, MMCE/MX4SIO card, the `__common` HDD partition or a Memory Card).
+4. Launch `OSDXMB.ELF` — from FMCB, uLE/wLauncherELF or any ELF launcher.
+
 ## Instructions
 
--	It is suggested, but not necessary, to place these files inside a folder on a Memory Card and launch it from there, since the App can be set to auto-boot using FMCB:
-    -	`OSDXMB.ELF`
-    - 	`main.js`
-    - 	`athena.ini`
--	Then you can place the rest of the Assets (Folders CFG,ART,XMB,etc) on a directory called "OSDXMB" on your preferred device.  
-  - The following devices are currently supported and will be scanned to look for the App's assets:
-  	- 	mass?:/OSDXMB/ (any "mass" device, like USB, MX4SIO or exFat HDD)
-   	- 	mmce?:/OSDXMB/
-    - 	hdd:__common:/OSDXMB/
-    - 	Path where OSDXMB.ELF was launched from.
-
+- Launch `OSDXMB.ELF` from the app folder. It is suggested, but not necessary, to place the folder on a Memory Card and launch it from there, since the App can be set to auto-boot using FMCB.
+- The App locates its own assets by the `modesw.flag` marker inside its folder, so the folder keeps its name at any supported location, and scans the following places:
+  - Device root, or any folder one level deep, on `mass?:/` and `mmce?:/` devices (e.g. `mass0:/OSDXMB/`).
+  - `hdd0:__common` (`pfs0:/` or `pfs0:/OSDXMB/`).
+  - Memory Cards: `mc0:/`, `mc1:/` (root, or an `OSDXMB/` subfolder).
+  - The path `OSDXMB.ELF` was launched from.
 
 > [!IMPORTANT]  
-> Do not place the "XMB" folder that contains the launcher (ELF, main.js and ini) at the root of your devices (USB, MMCE, MX4SIO, etc). Only place the folder as is on a Memory Card, or place those assets inside the OSDXMB directory if you wish. If you want to have the XMB assets at the root of your device, change the folder name to something else.
+> Keep the app folder intact: `main.js` finds the assets through the `modesw.flag` marker file, so do not delete or rename that file. The folder-based layout from the installation steps is the supported one.
+
 
 ## Troubleshooting
 These are common expected issues, please follow the instructions below to fix them:
@@ -150,6 +160,15 @@ ata_bd = false
 
 - If you are using an 8bitdo adapter, switch to digital mode by using the button combo `L1 + R1 + Select + DPad Up`. Digital mode is indicated by the LED on the adapter turning white.
 </details>
+
+## Установка (кратко)
+
+1. Скачайте последний ZIP из раздела [Releases](https://github.com/nSan11ty/OSD-XMB/releases/latest) и распакуйте его — получится папка `OSDXMB` с дашбордом (`OSDXMB.ELF`, `main.js`, `athena.ini`) и всеми ресурсами.
+2. Скопируйте папку `OSDXMB` целиком на выбранное устройство (USB-накопитель, карта MMCE/MX4SIO, раздел `__common` HDD или карту памяти).
+3. Запустите `OSDXMB.ELF` — через FMCB, uLE/wLauncherELF или любой ELF-лаунчер.
+4. Смена видеорежима (NTSC, PAL, 480p, 720p, 1080i) и формата экрана применяется без перезагрузки; после смены дашборд спрашивает, оставить ли режим, — «Нет» или ~10 секунд без ответа вернут предыдущий режим автоматически.
+
+Полные инструкции — в английской части README выше.
 
 ## Credits and Special Thanks
 Inspired by: XtremeEliteBoot by Howling Wolf & Chelsea.

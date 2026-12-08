@@ -883,10 +883,23 @@ function ExecuteItem(Item) {
 function ExecuteSpecial() {
 	switch(gExit.Type) {
         case 0: System.exitToBrowser(); break;
-        case 1: gExit.To = "main.js"; break;
+        case 1: gExit.To = `${CWD}main.js`; break;
+        case 2: SysCtl.Reboot(); break;
 	}
 }
 function ExecuteELF() {
+    // Self-restart never resets the IOP, on any device: a reset tears
+    // down the boot device driver (mass/BDM on hardware, host on the
+    // emulator) so LoadExecPS2 can no longer re-read the dashboard ELF
+    // and the console falls back to OSDSYS. Without the reset the IOP
+    // and file I/O stay alive and the ELF simply re-executes.
+    if (gExit.Elf.Path === `${CWD}OSDXMB.ELF`) {
+        CfgMan.Process();
+        const self = gExit.Elf.Path.replace(/^host:\/+/, "host:");
+        dlog(`restart dashboard from ${self} without IOP reset`);
+        System.loadELF(self, [], false);
+        return;
+    }
     if ('Code' in gExit.Elf) { gExit.Elf.Code(); }
     if (gExit.Elf.Path.substring(0, 3) !== "pfs") { umountHDD(); }
     iopResNet(gExit.Elf.Path);
@@ -1183,6 +1196,174 @@ function cubicEaseIn(t) { return Math.pow(1 - t, 3); }
 function createFade() {	return { In: false,	Progress: 0.0f, Running: false }; }
 function alphaCap(a) {	if (a < 0) { a = 0; } if (a > 128) { a = 128; }	return a; }
 function getTimerSec(t) { return ~~(Timer.getTime(t) / 100000) }
+
+let gVmodeAskTimer = 0;
+
+//////////////////////////////////////////////////////////////////////////
+///*			   In-Process Video Mode Switching					  *///
+//////////////////////////////////////////////////////////////////////////
+
+/*	Info:
+
+    Video mode changes are applied live, in-process: no ELF restart, no
+    IOP reset, no reboot, no re-exec from mass:/host:. The ELF binary is
+    the hardware-confirmed FENCE build whose setVideoMode() re-inits the
+    GS (init_screen resets CRTC + render-state registers to boot
+    defaults) and re-unmasks the VSync interrupt, so a runtime mode
+    switch no longer deadlocks the render loop. The texture manager
+    wipes VRAM block tracking on the switch and re-uploads every cached
+    surface automatically on its next bind, and the UI re-lays out from
+    the new ScrCanvas geometry (DashUIVmodeRelayout + BgRelayout).
+
+    Safety: before any risky GS switch the current (known-good) mode is
+    pre-written to main.cfg and flushed to disk synchronously. If the
+    console crashes or loses power mid-switch, the next boot comes up
+    in the previous mode. After the switch a confirmation dialog asks
+    the user to keep the mode; "No" or the 10 second inactivity timeout
+    reverts IN-PROCESS (again without any reboot).
+
+    The apply happens at the top of the next frame (VmodeFrameApply,
+    called from main.js before that frame draws anything): the AthenaEnv
+    frame loop has just cleared the old draw buffer, setMode() then
+    allocates the new mode's buffers, and the whole frame is drawn fresh
+    into them, so no half-drawn frame is ever displayed.
+*/
+
+function VmodeCanvasFor(idx) {
+    const c = { ...ScrCanvas };
+    // 16:9 modes keep the wide canvas; HD canvases use 360 rows so the
+    // framebuffer divides the display area evenly for GS magnification
+    // (720p = x2, 1080i = x3).
+    c.width     = (UserConfig.Aspect === 0) ? 640 : 704;
+    c.height    = (idx === 1) ? 512 : ((idx === 3 || idx === 4) ? 360 : 480);
+    c.interlace = (idx === 2 || idx === 3) ? Screen.PROGRESSIVE : Screen.INTERLACED;
+    c.field     = (idx === 2 || idx === 3) ? Screen.FRAME : Screen.FIELD;
+    c.mode      = vmodes[idx];
+    return c;
+}
+
+let gVmodePending = -1;           // armed mode idx, applied at next frame top
+let gVmodePendingPrev = -1;       // mode idx the switch starts from
+let gVmodePendingRevert = false;  // armed switch is a dialog revert
+let gVmodeAskAfterApply = false;  // open the ask dialog after the apply
+
+function VmodeRequest(idx, revert) {
+    if ((idx < 0) || (idx >= vmodes.length)) { dlog(`vmode request: idx=${idx} out of range, ignored`); return; }
+    if (gVmodePending !== -1) { dlog(`vmode request: idx=${idx} ignored, switch already pending`); return; }
+    gVmodePending = idx;
+    gVmodePendingPrev = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
+    gVmodePendingRevert = (revert === true);
+    gVmodeAskAfterApply = !gVmodePendingRevert;
+    if (!gVmodePendingRevert) {
+        // Prewrite the fallback BEFORE the risky GS switch: a crash or
+        // power loss mid-switch still boots into the current mode.
+        // CfgMan.Process() writes and flushes synchronously.
+        CfgMan.PropertySet("main.cfg", "vmode", gVmodePendingPrev.toString());
+        CfgMan.PropertySet("main.cfg", "vmodeAsk", "0");
+        CfgMan.Process();
+        dlog(`vmode fallback pre-written durably: vmode=${gVmodePendingPrev} (in-process)`);
+    }
+    dlog(`vmode request: idx=${idx} prev=${gVmodePendingPrev} (in-process${gVmodePendingRevert ? ", revert" : ""})`);
+}
+
+function VmodeAspectRequest(idx) {
+    if ((idx !== 0) && (idx !== 1)) { return; }
+    if (UserConfig.Aspect === idx) { return; }
+    if (gVmodePending !== -1) { dlog(`aspect request: idx=${idx} ignored, mode switch pending`); return; }
+    const prev = UserConfig.Aspect;
+    CfgMan.PropertySet("main.cfg", "aspect", prev.toString());
+    CfgMan.Process();
+    dlog(`aspect fallback pre-written durably: aspect=${prev} (in-process)`);
+    dlog(`aspect request: idx=${idx} (in-process)`);
+    UserConfig.Aspect = idx;
+    gVmodePending = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
+    if (gVmodePending === -1) { gVmodePending = 1; } // PAL fallback
+    gVmodePendingPrev = gVmodePending;
+    gVmodePendingRevert = true;
+    gVmodeAskAfterApply = false;
+}
+
+function VmodeFrameApply() {
+    if (gVmodePending === -1) { return; }
+    const idx = gVmodePending;
+    const wasRevert = gVmodePendingRevert;
+    gVmodePending = -1;
+    gVmodePendingRevert = false;
+    Screen.setMode(VmodeCanvasFor(idx));
+    ScrCanvas = Screen.getMode();
+    // init_screen() reset the GS render-state registers to boot defaults,
+    // exactly like a cold start: re-apply the 2D settings main.js
+    // establishes at boot (clear color and vsync flag survive the switch).
+    Screen.setParam(Screen.DEPTH_TEST_ENABLE, false);
+    DashUIVmodeRelayout();
+    BgRelayout();
+    if (wasRevert) {
+        dlog(`vmode revert applied in-process: idx=${idx} -> applied=${ScrCanvas.mode} (no reboot)`);
+    } else {
+        dlog(`vmode switch applied in-process: idx=${idx} prev=${gVmodePendingPrev} -> applied=${ScrCanvas.mode} w=${ScrCanvas.width} h=${ScrCanvas.height} (no reboot)`);
+        if (gVmodeAskAfterApply) {
+            gVmodeAskAfterApply = false;
+            VmodeAskStart();
+        }
+    }
+}
+
+function VmodeAskStart() {
+    gVmodeAsk = false;
+    gVmodeAskTimer = Timer.new();
+    Timer.reset(gVmodeAskTimer);
+    const dialog = {
+        Icon: -1,
+        BG: false,
+        Type: "CONFIRMATION",
+        Title: getLocalText(XMBLANG.DISPLAYSET1.NAME),
+        Text: getLocalText(XMBLANG.VMODE_MSG),
+        Timer: "10",
+        ENTER_BTN: true,
+        Confirm: function() {
+            const sel = DashUI.Dialog.Data[DashUI.Dialog.Level].Selected;
+            VmodeAskResolve(sel);
+            UIAnimationDialogFade_Start(false);
+        }
+    };
+    DashUISetDialog(dialog);
+    dlog("vmode ask dialog opened");
+}
+
+function VmodeAskResolve(sel) {
+    if (gVmodeAskTimer === 0) { return; }
+    Timer.destroy(gVmodeAskTimer);
+    gVmodeAskTimer = 0;
+    if (sel === 1) {
+        // The revert target is already durable in main.cfg (pre-written
+        // before the risky switch): switch back in-process, no reboot.
+        dlog("vmode ask: reverting in-process to previous mode");
+        VmodeRequest(gVmodePendingPrev, true);
+    }
+    else {
+        const kept = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
+        dlog(`vmode ask: kept idx=${kept}`);
+        CfgMan.PropertySet("main.cfg", "vmode", kept.toString());
+    }
+    CfgMan.PropertySet("main.cfg", "vmodeAsk", "0");
+    CfgMan.Process();
+}
+
+function VmodeAskTick() {
+    if (gVmodeAskTimer !== 0) {
+        const elapsed = getTimerSec(gVmodeAskTimer);
+        if (elapsed >= 100) {
+            dlog("vmode ask: timeout, reverting in-process");
+            VmodeAskResolve(1);
+            UIAnimationDialogFade_Start(false);
+            return;
+        }
+        if (DashUI.Dialog.Level >= 0) {
+            const data = DashUI.Dialog.Data[DashUI.Dialog.Level];
+            if (data && ('Timer' in data)) { data.Timer = (10 - ~~(elapsed / 10)).toString(); }
+        }
+    }
+}
 function getLocalText(t) { return ((Array.isArray(t)) ? t[UserConfig.Language] : t); }
 function getFadeProgress(fade) { return fade.Running ? (fade.In ? cubicEaseOut(fade.Progress) : cubicEaseIn(fade.Progress)) : 1; }
 function interpolateColorObj(color1, color2, t) {
@@ -1230,6 +1411,11 @@ function xlogProcess() {
     const lines = gDbgTxt.splice(0, gDbgTxt.length).join('\n'); // Get all lines and clear the array
     ftxtWrite(`${PATHS.XMB}log.txt`, lines, "a"); // Write to file
 }
+function dlog(s) {
+    const line = `[SYS] ${s}`;
+    console.log(line);
+    ftxtWrite(`${PATHS.XMB}log.txt`, line + '\n', "a");
+}
 
 //////////////////////////////////////////////////////////////////////////
 ///*				   			 Init Work							  *///
@@ -1243,16 +1429,29 @@ let gDevices    = getAvailableDevices();
 let ScrCanvas 	= Screen.getMode();
 const ee_info   = System.getCPUInfo();
 
-const vmodes    = [ Screen.NTSC, Screen.PAL, Screen.DTV_480p ];
+const vmodes    = [ Screen.NTSC, Screen.PAL, Screen.DTV_480p, Screen.DTV_720p, Screen.DTV_1080i ];
 ScrCanvas.width = (UserConfig.Aspect === 0) ? 640 : 704;
+let gVmodeAsk = false;
 if ('Vmode' in UserConfig) {
-    ScrCanvas.height    = (UserConfig.Vmode === 1) ? 512 : 480;
-    ScrCanvas.interlace = (UserConfig.Vmode === 2) ? Screen.PROGRESSIVE : Screen.INTERLACED;
-    ScrCanvas.field     = (UserConfig.Vmode === 2) ? Screen.FRAME : Screen.FIELD;
+    // 16:9 modes use a 640x360 canvas: the framebuffer must divide the display area evenly for GS magnification (720p = x2, 1080i = x3).
+    ScrCanvas.height    = (UserConfig.Vmode === 1) ? 512 : (UserConfig.Vmode === 3) ? 360 : (UserConfig.Vmode === 4) ? 360 : 480;
+    ScrCanvas.interlace = (UserConfig.Vmode === 2 || UserConfig.Vmode === 3) ? Screen.PROGRESSIVE : Screen.INTERLACED;
+    ScrCanvas.field     = (UserConfig.Vmode === 2 || UserConfig.Vmode === 3) ? Screen.FRAME : Screen.FIELD;
     ScrCanvas.mode      = vmodes[UserConfig.Vmode];
 }
 Screen.setMode(ScrCanvas);
 let TmpCanvas = Screen.getMode();
 
 ftxtWrite(`${PATHS.XMB}log.txt`, ""); // Init Log File.
+if (UserConfig.VmodeAsk === 1) {
+    // Legacy state from the old restart-based build: that flow armed a
+    // mode switch across a reboot. This build applies modes in-process,
+    // so the boot-applied mode is simply kept and the state normalized.
+    CfgMan.PropertySet("main.cfg", "vmodeAsk", "0");
+    CfgMan.PropertySet("main.cfg", "vmode", (('Vmode' in UserConfig) && !isNaN(UserConfig.Vmode)) ? UserConfig.Vmode.toString() : "1");
+    CfgMan.Process();
+    dlog("legacy vmodeAsk state normalized (in-process build keeps the boot-applied mode)");
+}
+dlog(`boot vmode=${ScrCanvas.mode} w=${ScrCanvas.width} h=${ScrCanvas.height} il=${ScrCanvas.interlace} f=${ScrCanvas.field} -> applied=${TmpCanvas.mode}`);
+if (gVmodeAsk) { dlog(`vmode arm: applied idx=${UserConfig.Vmode} prev=${UserConfig.VmodePrev}, revert pre-written, ask pending`); }
 console.log("INIT LIB: SYSTEM COMPLETE");

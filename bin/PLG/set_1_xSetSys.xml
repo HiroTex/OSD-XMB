@@ -52,6 +52,22 @@
       ]]>
     </Confirm>
   </Option>
+  <Option Type="CONTEXT" Icon="15" Default="{Number(UserConfig.FanSpeed)}" Name="{SETSYS6.NAME}" Description="{SETSYS6.DESC}">
+    <Component Name="Auto" Icon="-1"/>
+    <Component Name="1" Icon="-1"/>
+    <Component Name="2" Icon="-1"/>
+    <Component Name="3" Icon="-1"/>
+    <Confirm>
+      <![CDATA[
+        function(index, item) {
+            if (!SysCtl.FanSupported()) { return; }
+            UserConfig.FanSpeed = index;
+            CfgMan.PropertySet("main.cfg", "fan", index.toString());
+            if (index > 0) { SysCtl.FanSpeed(index); }
+        }
+      ]]>
+    </Confirm>
+  </Option>
   <Option Type="DIALOG" Icon="15" Name="{SETSYS5}">
     <Dialog Type="INFO" BG="false" Icon="8" Title="{SETSYS5}" BackBtn="true" ConfirmBtn="false">
 	    <Info>
@@ -64,6 +80,8 @@
 		    <Item Name="Region" Value="{SCERomVerInfo.Region}" Selectable="false" />
 		    <Item Name="{SYSINFO.CONSOLE_TYPE}" Value="{SCERomVerInfo.Hardware}" Selectable="false" />
         <Item Name="{SYSINFO.BUILD_DATE}" Value="{SCERomVerInfo.Date}" Selectable="false" />
+        <Item Name="{SYSINFO.CONSOLE_ID}" Value="{SYSCTL.ID}" Selectable="false" />
+        <Item Name="{SYSINFO.MECHA}" Value="{SYSCTL.MV}" Selectable="false" />
 	    </Info>
 	  </Dialog>
   </Option>
