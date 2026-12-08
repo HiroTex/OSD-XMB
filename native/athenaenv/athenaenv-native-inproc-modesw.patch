@@ -1,0 +1,152 @@
+diff --git a/build-exports.sh b/build-exports.sh
+old mode 100644
+new mode 100755
+diff --git a/src/graphics.c b/src/graphics.c
+index 0f4a743..03887aa 100644
+--- a/src/graphics.c
++++ b/src/graphics.c
+@@ -576,7 +576,8 @@ uint64_t get_register(int reg_id) {
+ }
+ 
+ void page_clear(Color color) {
+-	const uint32_t page_count = gsGlobal->Width * (gsGlobal->Height) / 2048;
++	// Count the actual 64x32 tiles emitted below, including partial edge tiles.
++	const uint32_t page_count = ((gsGlobal->Width + 63) / 64) * ((gsGlobal->Height + 31) / 32);
+ 
+ 	owl_packet *packet = owl_query_packet(CHANNEL_VIF1, 11+page_count);
+ 
+@@ -828,27 +829,68 @@ static void flipScreenSingleBufferingPerf()
+ 	processFrameCounter();
+ }
+ 
++static int hd_frame = -1;
++void hd_mark(const char *stage) {
++    if (hd_frame < 0 || hd_frame > 4) return;
++    FILE *f = fopen("hd-native.txt", "a");
++    if (f) { fprintf(f, "%d %s\n", hd_frame, stage); fclose(f); }
++}
++void hd_next(void) { if (hd_frame < 5) ++hd_frame; }
++static unsigned hd_seq;
++static void hd_queue_fence(void) {
++    owl_packet *p = owl_query_packet(CHANNEL_VIF1, 5);
++    owl_add_cnt_tag(p, 4, 0);
++    for (int i = 0; i < 3; ++i) owl_add_uint(p, VIF_CODE(0,0,VIF_NOP,0));
++    owl_add_uint(p, VIF_CODE(3,0,VIF_DIRECT,0));
++    owl_add_tag(p, GIF_AD, VU_GS_GIFTAG(2,1,0,0,0,0,1));
++    owl_add_tag(p, GS_LABEL, 0xffffffff00000000ULL | ++hd_seq);
++    owl_add_tag(p, GS_FINISH, 1);
++}
++static void hd_status(const char *name) {
++    unsigned csr = (unsigned)*GS_CSR;
++    unsigned label = (unsigned)(*(volatile u64 *)0x12001080 >> 32);
++    unsigned gif = *(volatile u32 *)0x10003020;
++    unsigned vif = *(volatile u32 *)0x10003c00;
++    unsigned dma = *(volatile u32 *)0x10009000;
++    FILE *f = fopen("hd-fence.txt", "a");
++    if (f) { fprintf(f, "%d %s want=%x label=%x csr=%x gif=%x vif1=%x dma1=%x\n", hd_frame,name,hd_seq,label,csr,gif,vif,dma); fclose(f); }
++}
+ static void flipScreenDoubleBuffering()
+ {	
++	hd_mark("wait-gif");
+ 	dmaKit_wait(DMA_CHANNEL_GIF, 0);
++	hd_mark("wait-vif1");
+ 	dmaKit_wait(DMA_CHANNEL_VIF1, 0);
+ 	
+-	set_finish();
++	hd_mark("queue-finish");
++	if (hd_frame >= 0) { GS_SETREG_CSR_FINISH(1); hd_queue_fence(); } else set_finish();
+ 
++	hd_mark("submit");
+ 	owl_flush_packet();
+ 
++	if (hd_frame >= 0 && hd_frame <= 4) hd_status("submitted");
++	hd_mark("wait-vsync");
+ 	sync_screen(gsGlobal);
+ 
+-	if(!gsGlobal->FirstFrame)
+-		while(!(GS_CSR_FINISH));
+-
+-	GS_SETREG_CSR_FINISH(1);
++	hd_mark("wait-gs-finish");
++	if (hd_frame >= 0) {
++        unsigned polls = 0;
++        while (!(GS_CSR_FINISH)) {
++            if (++polls == 1000000) hd_status("still-waiting");
++        }
++        if (hd_frame <= 4) hd_status("finished");
++    } else {
++        if (!gsGlobal->FirstFrame) while (!(GS_CSR_FINISH));
++        GS_SETREG_CSR_FINISH(1);
++    }
+ 
+ 	gsGlobal->FirstFrame = GS_SETTING_OFF;
+ 
++	hd_mark("swap");
+ 	flip_screen(gsGlobal);
+ 	//gsKit_queue_exec(gsGlobal);
+ 	
++	hd_mark("textures");
+ 	texture_manager_nextFrame(gsGlobal);
+ }
+ 
+@@ -1483,6 +1525,11 @@ void setVideoMode(s16 mode, int width, int height, int psm, s16 interlace, s16 f
+ 	setup_buffer_textures();
+ 
+ 	init_screen(gsGlobal);
++	// init_screen() masks every GS interrupt (GsPutIMR 0x7F00), but the
++	// VSync unmask is only registered once by init_graphics() at startup.
++	// Restore it here or the next flipScreen blocks forever in WaitSema
++	// (the VBLANK INTC handler never fires while VSync is masked).
++	GsPutIMR(GsGetIMR() & ~0x0800);
+ 
+ 	cur_screen_buffer[DRAW_BUFFER] = &draw_buffer;
+ 	cur_screen_buffer[DISPLAY_BUFFER] = &display_buffer;
+@@ -1537,6 +1584,7 @@ void init_graphics() {
+ 
+ 	init_screen(gsGlobal);
+ 
++
+ 	cur_screen_buffer[DRAW_BUFFER] = &draw_buffer;
+ 	cur_screen_buffer[DISPLAY_BUFFER] = &display_buffer;
+ 	cur_screen_buffer[DEPTH_BUFFER] = &depth_buffer;
+diff --git a/src/quickjs/quickjs-libc.c b/src/quickjs/quickjs-libc.c
+index c596d0c..871324d 100644
+--- a/src/quickjs/quickjs-libc.c
++++ b/src/quickjs/quickjs-libc.c
+@@ -3681,6 +3681,8 @@ void js_destroy_input_events(JSContext *ctx) {
+     totalPadEvents = 0;
+ }
+ 
++extern void hd_mark(const char *);
++extern void hd_next(void);
+ int js_std_loop(JSContext *ctx)
+ {
+     JSContext *ctx1;
+@@ -3689,6 +3691,7 @@ int js_std_loop(JSContext *ctx)
+     int poll_result;
+ 
+     for(;;) {
++        hd_mark("pending-jobs");
+         /* execute the pending jobs */
+         for(;;) {
+             err = JS_ExecutePendingJob(JS_GetRuntime(ctx), &ctx1);
+@@ -3701,9 +3704,9 @@ int js_std_loop(JSContext *ctx)
+         }
+ 
+         if (render_loop_func != JS_UNDEFINED) {
+-            clearScreen(clear_color);
++            hd_next(); hd_mark("clear"); clearScreen(clear_color); hd_mark("js");
+             ret = JS_Call(ctx, render_loop_func, JS_UNDEFINED, 0, NULL);
+-            flipScreen();
++            hd_mark("flip"); flipScreen(); hd_mark("input");
+ 
+             if (JS_IsException(ret)) {
+                 err = -1;
+@@ -3740,6 +3743,7 @@ int js_std_loop(JSContext *ctx)
+             }
+         }
+ 
++        hd_mark("poll");
+         if ((poll_result = js_os_poll(ctx)) == JS_POLL_EXCEPTION || err == -1) {
+             if (render_loop_func != JS_UNDEFINED)
+                 JS_FreeValue(ctx, render_loop_func);
