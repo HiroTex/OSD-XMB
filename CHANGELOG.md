@@ -19,9 +19,11 @@ dates are used as release identifiers.
   the dialog for 10 seconds also reverts in-process. The context menu
   closes through the production back path and stays usable after a
   switch.
-- The requested mode is pre-written durably to `CFG/main.cfg` before the
-  GS switch, so a crash in the middle of a switch still boots into the
-  requested mode (crash fallback).
+- The previous mode is pre-written durably to `CFG/main.cfg` before the
+  risky GS switch, so a crash or power loss in the middle of a switch
+  boots back into the previous mode. Keeping a mode persists it the same
+  way; No and the 10-second timeout revert in-process to the mode that is
+  already persisted.
 - The UI re-fits itself after a mode switch: clock/progress/menu anchors
   re-layout (`DashUIVmodeRelayout`), dialog animations are reworked into
   reusable hooks, and cached background images are re-fitted to the new
