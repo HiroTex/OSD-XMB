@@ -21,15 +21,16 @@
         function(index, item) {
           if (ScrCanvas.mode === vmodes[index]) { return; }
           // A runtime GS mode switch deadlocks the render loop on some
-          // modes; save the request and soft-reload: system.js applies
-          // the mode at script load and the boot asks the user to keep
-          // it, reverting automatically on refusal or 10s timeout.
+          // modes; save the request and reboot the dashboard ELF: at the
+          // next start system.js applies the mode at script load and the
+          // boot asks the user to keep it, reverting automatically on
+          // refusal or 10s timeout.
           const cur = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
           CfgMan.PropertySet("main.cfg", "vmode", index.toString());
           CfgMan.PropertySet("main.cfg", "vmodePrev", cur.toString());
           CfgMan.PropertySet("main.cfg", "vmodeAsk", "1");
           dlog(`vmode request: idx=${index} prev=${cur} (restart)`);
-          DashUISetSpecialExit(1);
+          DashUISetElfExecution({ Path: `${CWD}OSDXMB.ELF`, RebootIOP: "true" });
         }
       ]]>
     </Confirm>
@@ -42,10 +43,10 @@
         function(index, item) {
           if (UserConfig.Aspect === index) { return; }
           // The canvas width change also requires a GS reset: apply at
-          // the next script load via the restart flow.
+          // the next app start via the ELF reboot flow.
           CfgMan.PropertySet("main.cfg", "aspect", index.toString());
           dlog(`aspect request: idx=${index} (restart)`);
-          DashUISetSpecialExit(1);
+          DashUISetElfExecution({ Path: `${CWD}OSDXMB.ELF`, RebootIOP: "true" });
         }
       ]]>
     </Confirm>

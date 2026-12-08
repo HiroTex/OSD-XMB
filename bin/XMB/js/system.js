@@ -1190,13 +1190,17 @@ let gVmodeAskExit = false;
 
 // A runtime GS mode switch deadlocks the render loop on some modes
 // (720p/1080i froze the EE every time). Video mode and aspect changes
-// are therefore applied at the next script load instead: the selection
-// saves the request to main.cfg and soft-reloads the dashboard
-// (DashUISetSpecialExit(1) -> ExecuteSpecial -> std.reload), where the
-// mode is applied at system.js load, the same lifecycle point as the
-// native AthenaEnv init. After the boot completes, a confirmation
-// dialog asks the user to keep the mode; No or a 10 second timeout
-// reverts to the previous mode with another soft reload.
+// are therefore applied at the next application start instead: the
+// selection saves the request to main.cfg and reboots the dashboard
+// ELF itself (DashUISetElfExecution -> ExecuteELF -> loadELF), the
+// same full-reset bootstrap used for game launching. A std.reload
+// soft restart was tried first and dies before the second boot's
+// system.js: after iopResNet the recreated VM cannot do file I/O.
+// The mode is applied at system.js load, the same lifecycle point as
+// the native AthenaEnv init, and the whole UI re-lays out for the new
+// mode from scratch. After the boot completes, a confirmation dialog
+// asks the user to keep the mode; No or a 10 second timeout reverts
+// to the previous mode with another ELF reboot.
 function VmodeAskStart() {
     gVmodeAsk = false;
     gVmodeAskTimer = Timer.new();
@@ -1254,7 +1258,7 @@ function VmodeAskTick() {
     }
     if (gVmodeAskExit && (DashUI.Dialog.Level < 0)) {
         gVmodeAskExit = false;
-        DashUISetSpecialExit(1);
+        DashUISetElfExecution({ Path: `${CWD}OSDXMB.ELF`, RebootIOP: "true" });
     }
 }
 function getLocalText(t) { return ((Array.isArray(t)) ? t[UserConfig.Language] : t); }
