@@ -431,17 +431,8 @@ function DashUIConstantsInit() {
     UICONST.IcoUnselMod = 24;
     UICONST.SubItemSlotSize = 52;
     UICONST.ScreenDrawLimit = 64;
-    UICONST.PIC2X = (ScrCanvas.width >> 1) - 90;
-    UICONST.PIC2Y = (ScrCanvas.height >> 1) - 30;
-    UICONST.PbarBaseX = 60;
-    UICONST.PbarCenterWidth = ScrCanvas.width - 120;
-    UICONST.ContextPreviewOptionX = ScrCanvas.width - 75;
-    UICONST.ScrLowerLimit = ScrCanvas.height + UICONST.ScreenDrawLimit;
-    UICONST.ScrRightLimit = ScrCanvas.width + UICONST.ScreenDrawLimit;
-    UICONST.ClockX = ScrCanvas.width - 194;
+    DashUIVmodeRelayout();
     UICONST.ClockY = 35;
-    UICONST.ClockIcoX = ScrCanvas.width - 24;
-    UICONST.ClockFaceX = ScrCanvas.width - 56;
     UICONST.ClockFaceY = UICONST.ClockY - 13;
     UICONST.ClockTextObj.Scale = FontObj.SizeM;
     UICONST.BootInfo.SfxFrame = 12;
@@ -451,32 +442,46 @@ function DashUIConstantsInit() {
 		Alignment: "CENTER",
         Scale: FontObj.SizeM
 	};
+    UICONST.Fun = {
+        SubMenuFade: () => UIAnimationCommon_Work(DashUI.SubMenu.Animation.Fade, 0.04f),
+        SubMenuPrevFade: () => UIAnimationCommon_Work(DashUI.SubMenu.PrevAnimation.Fade, 0.04f),
+        DialogContentFade: () => UIAnimationCommon_Work(DashUI.Dialog.ContentFade, 0.04f),
+        DialogAnimation: () => UIAnimationCommon_Work(DashUI.Dialog.Animation, 0.15f)
+    };
+}
+/* Recomputes every ScrCanvas-dependent UI constant for the current video
+   mode. Called at boot and again after each in-process mode switch; safe
+   to run while the dashboard is live and preserves registered layers. */
+function DashUIVmodeRelayout() {
+    UICONST.PIC2X = (ScrCanvas.width >> 1) - 90;
+    UICONST.PIC2Y = (ScrCanvas.height >> 1) - 30;
+    UICONST.PbarCenterWidth = ScrCanvas.width - 120;
+    UICONST.ContextPreviewOptionX = ScrCanvas.width - 75;
+    UICONST.ScrLowerLimit = ScrCanvas.height + UICONST.ScreenDrawLimit;
+    UICONST.ScrRightLimit = ScrCanvas.width + UICONST.ScreenDrawLimit;
+    UICONST.ClockX = ScrCanvas.width - 194;
+    UICONST.ClockIcoX = ScrCanvas.width - 24;
+    UICONST.ClockFaceX = ScrCanvas.width - 56;
     UICONST.BootLogoY = ~~(ScrCanvas.height / 3) + 20;
     UICONST.BootLogoX = ScrCanvas.width - DashElements.BootLogo.width;
     UICONST.Category.IconX = (ScrCanvas.width >> 1) - 178;
     UICONST.Category.IconY = (ScrCanvas.height >> 1) - 120;
-    UICONST.Category.SubX = 110;
     UICONST.CatItems.IconX = (ScrCanvas.width >> 1) - 178;
     UICONST.CatItems.IconY = (ScrCanvas.height >> 1) - 32;
     UICONST.CatItems.TextX = (ScrCanvas.width >> 1) - 80;
     UICONST.CatItems.TextY = (ScrCanvas.height >> 1) - 16;
-    UICONST.CatItems.SubNoSelX = 46;
     UICONST.SubItems.ArrowX = (ScrCanvas.width >> 1) - 204;
     UICONST.SubItems.ArrowY = (ScrCanvas.height >> 1) - 6;
     UICONST.SubItems.IconX = (ScrCanvas.width >> 1) - 174;
     UICONST.SubItems.IconY = (ScrCanvas.height >> 1) - 32;
     UICONST.SubItems.TextX = (ScrCanvas.width >> 1) - 90;
     UICONST.SubItems.TextY = (ScrCanvas.height >> 1) - 16;
-    UICONST.SubItems.PrevSelX = 116;
-    UICONST.SubItems.PrevUnselX = 70;
     UICONST.OptionBox.XBOX = ScrCanvas.width - 100;
     UICONST.OptionBox.YBOX = ScrCanvas.height - 70;
     UICONST.OptionBox.XICO = ScrCanvas.width - 93;
     UICONST.OptionBox.YICO = ScrCanvas.height - 34;
     UICONST.OptionBox.XTXT = ScrCanvas.width - 73;
     UICONST.OptionBox.YTXT = ScrCanvas.height - 42;
-    UICONST.Context.BoxX = 180;
-    UICONST.Context.BoxA = 116;
     UICONST.Context.BaseX = ScrCanvas.width - 164;
     UICONST.Context.BaseY = (ScrCanvas.height >> 1) - 15;
     UICONST.Context.PreviewImgX = ScrCanvas.width - 450;
@@ -487,12 +492,6 @@ function DashUIConstantsInit() {
     UICONST.DialogInfo.NameX = - (ScrCanvas.width >> 1) - 15;
     UICONST.DialogInfo.NameY = (ScrCanvas.height >> 1);
     UICONST.DialogInfo.DescX = (ScrCanvas.width >> 1);
-    UICONST.Fun = {
-        SubMenuFade: () => UIAnimationCommon_Work(DashUI.SubMenu.Animation.Fade, 0.04f),
-        SubMenuPrevFade: () => UIAnimationCommon_Work(DashUI.SubMenu.PrevAnimation.Fade, 0.04f),
-        DialogContentFade: () => UIAnimationCommon_Work(DashUI.Dialog.ContentFade, 0.04f),
-        DialogAnimation: () => UIAnimationCommon_Work(DashUI.Dialog.Animation, 0.15f)
-    };
 }
 function DashUICustomizationInit() {
     UICONST.ClockTextColor = {};

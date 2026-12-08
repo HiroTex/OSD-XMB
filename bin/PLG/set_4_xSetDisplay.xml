@@ -20,17 +20,14 @@
       <![CDATA[
         function(index, item) {
           if (ScrCanvas.mode === vmodes[index]) { return; }
-          // A runtime GS mode switch deadlocks the render loop on some
-          // modes; save the request and reboot the dashboard ELF: at the
-          // next start system.js applies the mode at script load and the
-          // boot asks the user to keep it, reverting automatically on
-          // refusal or 10s timeout.
-          const cur = vmodes.findIndex((mode) => mode === ScrCanvas.mode);
-          CfgMan.PropertySet("main.cfg", "vmode", index.toString());
-          CfgMan.PropertySet("main.cfg", "vmodePrev", cur.toString());
-          CfgMan.PropertySet("main.cfg", "vmodeAsk", "1");
-          dlog(`vmode request: idx=${index} prev=${cur} (restart)`);
-          DashUISetElfExecution({ Path: `${CWD}OSDXMB.ELF`, RebootIOP: "true" });
+          // In-process switch: the current mode is pre-written durably as
+          // the crash fallback, the GS is switched at the top of the next
+          // frame, and the ask dialog reverts in-process on No or on the
+          // 10s timeout. No ELF restart, no IOP reset, no reboot. The
+          // context menu closes through the production back path since
+          // nothing reboots anymore.
+          VmodeRequest(index, false);
+          DashUIBackFromContextMenu();
         }
       ]]>
     </Confirm>
@@ -42,11 +39,10 @@
       <![CDATA[
         function(index, item) {
           if (UserConfig.Aspect === index) { return; }
-          // The canvas width change also requires a GS reset: apply at
-          // the next app start via the ELF reboot flow.
-          CfgMan.PropertySet("main.cfg", "aspect", index.toString());
-          dlog(`aspect request: idx=${index} (restart)`);
-          DashUISetElfExecution({ Path: `${CWD}OSDXMB.ELF`, RebootIOP: "true" });
+          // Live canvas width change on the current mode, applied
+          // in-process like a video mode switch.
+          VmodeAspectRequest(index);
+          DashUIBackFromContextMenu();
         }
       ]]>
     </Confirm>
