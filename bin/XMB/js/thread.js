@@ -29,7 +29,13 @@ const Tasks = (() => {
             if (isRunning || (queue.length === 0)) return;
             isRunning = true;
             const fun = queue.shift();
-            Threads.new(fun).start();
+            try {
+                const worker = typeof Thread === "function" ? new Thread(fun) : Threads.new(fun);
+                worker.start();
+            } catch (err) {
+                isRunning = false;
+                throw err;
+            }
         },
 
         get isRunning() { return isRunning; },
